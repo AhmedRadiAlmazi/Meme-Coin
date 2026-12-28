@@ -89,12 +89,12 @@ async function rpcCall<T>(
 ): Promise<{ result: T | null; source: string; warnings: string[] }> {
   const warnings: string[] = [];
   for (const ep of await getRpcList(chain)) {
-    const gate = budgetManager.canCall(ep.id);
+    const gate = budgetManager.canCall(ep.id, chain);
     if (!gate.allowed) {
       warnings.push(`${ep.id} skipped (${gate.reason}).`);
       continue;
     }
-    budgetManager.recordAttempt(ep.id, 1);
+    budgetManager.recordAttempt(ep.id, 1, chain);
     try {
       const res = await fetchWithTimeout(ep.url, {
         method: "POST",
@@ -107,21 +107,21 @@ async function rpcCall<T>(
       if (!res.ok) {
         // Method-level 403 on public RPCs should not trip the circuit breaker for basic reads
         if (res.status !== 403) {
-          budgetManager.recordError(ep.id);
+          budgetManager.recordError(ep.id, chain);
         }
         warnings.push(`${ep.id} returned HTTP ${res.status}.`);
         continue;
       }
       const json = (await res.json()) as { result?: T; error?: unknown };
       if (json.error) {
-        budgetManager.recordError(ep.id);
+        budgetManager.recordError(ep.id, chain);
         warnings.push(`${ep.id} returned RPC error.`);
         continue;
       }
-      budgetManager.recordSuccess(ep.id);
+      budgetManager.recordSuccess(ep.id, chain);
       return { result: json.result ?? null, source: ep.id, warnings };
     } catch {
-      budgetManager.recordError(ep.id);
+      budgetManager.recordError(ep.id, chain);
       warnings.push(`${ep.id} unreachable.`);
     }
   }

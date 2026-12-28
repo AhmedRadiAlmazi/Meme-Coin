@@ -10,9 +10,11 @@ import {
   Clock,
   Copy,
   Database,
+  Download,
   ExternalLink,
   HelpCircle,
   MinusCircle,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -22,8 +24,14 @@ import {
 import RadarShell, { useRadarLang } from "@/components/RadarShell";
 import TokenChart from "@/components/TokenChart";
 import TokenHoldersPanel from "@/components/TokenHoldersPanel";
+import AuthenticityGuideCard from "@/components/AuthenticityGuideCard";
 import { getLangLocale, t5, type Lang } from "@/lib/i18n";
 import { detectTokenAnomalies } from "@/lib/radar/anomalies";
+import {
+  exportTokenReportCsv,
+  exportTokenReportJson,
+  formatShareSummary,
+} from "@/lib/radar/reports";
 import { isInWatchlist, toggleWatchlistItem } from "@/lib/radar/watchlists";
 import type {
   ApiEnvelope,
@@ -40,7 +48,7 @@ function fmtUsd(val: number | null) {
 }
 
 const RISK_BADGE: Record<RiskLevel, string> = {
-  lower_risk: "badge-verified",
+  lower_risk: "badge-neutral-risk",
   moderate: "badge-pending",
   elevated: "badge-danger",
   high: "badge-danger",
@@ -191,8 +199,8 @@ const STATUS_META: Record<
   { labels: Record<Lang, string>; tone: string; Icon: typeof CheckCircle2 }
 > = {
   verified: {
-    labels: { en: "Verified", ar: "موثّق", zh: "已验证", es: "Verificado", ru: "Проверено" },
-    tone: "text-emerald-400",
+    labels: { en: "Observed OK", ar: "مرصود بدون خطر", zh: "已核查无异常", es: "Sin señal de riesgo", ru: "Без сигнала риска" },
+    tone: "text-cyan-300",
     Icon: CheckCircle2,
   },
   warning: {
@@ -236,6 +244,7 @@ export default function TokenAnalyticsClient({
   const [showChart, setShowChart] = useState(false);
   const [showHolders, setShowHolders] = useState(false);
   const [watched, setWatched] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
 
   const l = {
     sectionFallback: t5(lang, { en: "Token Analytics", ar: "تحليل العملة", zh: "代币分析", es: "Análisis de token", ru: "Аналитика токена" }),
@@ -264,7 +273,20 @@ export default function TokenAnalyticsClient({
     },
     riskScore: t5(lang, { en: "Risk Score (0–100)", ar: "مؤشر المخاطر (0–100)", zh: "风险评分 (0–100)", es: "Puntuación de riesgo (0–100)", ru: "Оценка риска (0–100)" }),
     requiresCov: t5(lang, { en: "Requires ≥ 60% data coverage", ar: "يتطلب تغطية بيانات ≥ 60%", zh: "需要 ≥ 60% 数据覆盖率", es: "Requiere ≥ 60% de cobertura", ru: "Требуется ≥ 60% покрытия" }),
-    higherFewer: t5(lang, { en: "Higher = fewer observed risk flags", ar: "الأعلى = مؤشرات مخاطر أقل فقط", zh: "分数越高 = 观察到的风险信号越少", es: "Mayor = menos señales de riesgo", ru: "Выше = меньше сигналов риска" }),
+    higherFewer: t5(lang, {
+      en: "Score reflects checked factors only — never guarantees absolute safety.",
+      ar: "الدرجة تعكس المؤشرات المفحوصة فقط ولا تضمن أماناً مطلقاً.",
+      zh: "评分仅反映已检查的指标，绝不保证绝对安全。",
+      es: "La puntuación refleja solo los factores evaluados; nunca garantiza seguridad absoluta.",
+      ru: "Оценка отражает только проверенные факторы и не гарантирует абсолютную безопасность.",
+    }),
+    wsolSupplyNote: t5(lang, {
+      en: "Note: Wrapped SOL (wSOL) is a native SOL wrapper whose SPL mint supply field reports 0 by protocol design.",
+      ar: "ملاحظة: عملة Wrapped SOL (wSOL) هي غلاف للعملة الأصلية SOL ويعرض حقل المعروض 0 حسب تصميم البروتوكول.",
+      zh: "注意：Wrapped SOL (wSOL) 是原生 SOL 封装代币，按协议设计其 SPL 铸造供应量字段显示为 0。",
+      es: "Nota: Wrapped SOL (wSOL) es un wrapper nativo cuyo campo de suministro SPL informa 0 por diseño del protocolo.",
+      ru: "Примечание: Wrapped SOL (wSOL) — обёртка нативного SOL, поэтому поле эмиссии SPL равно 0 по дизайну протокола.",
+    }),
     coverage: t5(lang, { en: "Data Coverage", ar: "تغطية البيانات", zh: "数据覆盖率", es: "Cobertura de datos", ru: "Покрытие данных" }),
     missingNotSafe: t5(lang, { en: "Missing data does not mean safe", ar: "غياب البيانات لا يعني الأمان", zh: "数据缺失不代表安全", es: "Falta de datos no significa seguro", ru: "Отсутствие данных не значит безопасно" }),
     confidence: t5(lang, { en: "Data Confidence", ar: "ثقة البيانات", zh: "数据置信度", es: "Confianza de datos", ru: "Достоверность данных" }),
@@ -291,6 +313,17 @@ export default function TokenAnalyticsClient({
     securityTitle: t5(lang, { en: "Security & Contract Checks", ar: "فحوصات الأمان والصلاحيات", zh: "安全与合约检查", es: "Controles de seguridad y contrato", ru: "Проверки безопасности и контракта" }),
     viewMethodology: t5(lang, { en: "View risk methodology →", ar: "عرض منهجية التقييم ←", zh: "查看风险方法论 →", es: "Ver metodología →", ru: "Методология оценки →" }),
     evidence: t5(lang, { en: "Evidence", ar: "الدليل", zh: "证据", es: "Evidencia", ru: "Доказательство" }),
+    exportJson: t5(lang, { en: "Export JSON", ar: "تصدير JSON", zh: "导出 JSON", es: "Exportar JSON", ru: "Экспорт JSON" }),
+    exportCsv: t5(lang, { en: "Export CSV", ar: "تصدير CSV", zh: "导出 CSV", es: "Exportar CSV", ru: "Экспорт CSV" }),
+    shareSummary: t5(lang, { en: "Share Summary", ar: "نسخ ملخص", zh: "复制摘要", es: "Copiar resumen", ru: "Копировать сводку" }),
+    shareCopied: t5(lang, { en: "Summary copied", ar: "تم نسخ الملخص", zh: "已复制摘要", es: "Resumen copiado", ru: "Сводка скопирована" }),
+    coverageCapNote: t5(lang, {
+      en: "Max current coverage is 80% until holder concentration & metadata mutability checks are integrated into scoring.",
+      ar: "الحد الأقصى الحالي للتغطية هو 80% لحين دمج فحوصات تركّز الملكية وقابلية تعديل الميتاداتا في التقييم.",
+      zh: "在持仓集中度与元数据可变性纳入评分前，当前最高数据覆盖率为 80%。",
+      es: "La cobertura máxima actual es 80% hasta integrar concentración de poseedores y mutabilidad de metadatos.",
+      ru: "Максимальное покрытие сейчас 80% до включения концентрации и изменяемости метаданных в оценку.",
+    }),
     disclaimer: t5(lang, {
       en: "Informational only — not investment advice. Missing data does not mean a token is safe.",
       ar: "تحليل معلوماتي فقط وليس توصية استثمارية. عدم توفر البيانات لا يعني أن العملة آمنة.",
@@ -474,7 +507,16 @@ export default function TokenAnalyticsClient({
             <div className="card-surface rounded-2xl p-5">
               <div className="text-xs text-[var(--text-muted)]">{l.riskScore}</div>
               <div className="font-mono-num mt-1 text-3xl font-extrabold text-white">
-                {data.risk.score !== null ? `${data.risk.score}/100` : "—"}
+                {data.risk.score !== null ? (
+                  <>
+                    {data.risk.score}/100{" "}
+                    <span className="text-xs font-medium text-cyan-300">
+                      ({Math.round(data.risk.dataCoverage * 100)}%)
+                    </span>
+                  </>
+                ) : (
+                  "—"
+                )}
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
                 {data.risk.score === null ? l.requiresCov : l.higherFewer}
@@ -486,6 +528,7 @@ export default function TokenAnalyticsClient({
                 {Math.round(data.risk.dataCoverage * 100)}%
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{l.missingNotSafe}</p>
+              <p className="mt-1 text-[11px] text-slate-400">{l.coverageCapNote}</p>
             </div>
             <div className="card-surface rounded-2xl p-5">
               <div className="text-xs text-[var(--text-muted)]">{l.confidence}</div>
@@ -497,6 +540,13 @@ export default function TokenAnalyticsClient({
               </p>
             </div>
           </section>
+
+          {data.core.address === "So11111111111111111111111111111111111111112" &&
+            data.core.totalSupplyRaw === "0" && (
+              <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 p-3.5 text-xs text-cyan-100">
+                {l.wsolSupplyNote}
+              </div>
+            )}
 
           {data.risk.hardCapsApplied.length > 0 && (
             <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-4 text-xs text-rose-200">
@@ -600,6 +650,13 @@ export default function TokenAnalyticsClient({
             );
           })()}
 
+          <AuthenticityGuideCard
+            chain={data.core.chain}
+            address={data.core.address}
+            symbol={data.market?.symbol}
+            lang={lang}
+          />
+
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-white">{l.securityTitle}</h2>
@@ -659,6 +716,43 @@ export default function TokenAnalyticsClient({
               >
                 Solscan <ExternalLink className="h-3 w-3" />
               </a>
+              <button
+                type="button"
+                onClick={() => exportTokenReportJson(envelope)}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                <Download className="h-3 w-3" />
+                {l.exportJson}
+              </button>
+              <button
+                type="button"
+                onClick={() => exportTokenReportCsv(envelope)}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                <Download className="h-3 w-3" />
+                {l.exportCsv}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const summary = formatShareSummary(
+                      envelope,
+                      window.location.href,
+                      lang === "ar"
+                    );
+                    await navigator.clipboard.writeText(summary);
+                    setSharedCopied(true);
+                    setTimeout(() => setSharedCopied(false), 1800);
+                  } catch {
+                    // Ignore clipboard permission errors
+                  }
+                }}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                {sharedCopied ? <Check className="h-3 w-3 text-cyan-300" /> : <Share2 className="h-3 w-3" />}
+                {sharedCopied ? l.shareCopied : l.shareSummary}
+              </button>
               {data.core.links.dexscreener && (
                 <a
                   href={data.core.links.dexscreener}

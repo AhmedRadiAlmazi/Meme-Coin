@@ -3,7 +3,12 @@ import { analyzeToken } from "@/lib/radar/token-service";
 import { isValidSolanaAddress } from "@/lib/radar/validators";
 
 export type AuthorityState = "revoked" | "active" | "unknown";
-export type RiskLevel = "low" | "moderate" | "high" | "unlisted";
+export type LegacyRiskLevel =
+  | "lower_risk"
+  | "moderate"
+  | "elevated"
+  | "high"
+  | "insufficient_data";
 
 export interface InspectPayload {
   mint: string;
@@ -32,10 +37,13 @@ export interface InspectPayload {
     sells24h: number | null;
     pairAgeHours: number | null;
   } | null;
-  score: number;
-  riskLevel: RiskLevel;
+  /** Nullable: NEVER coerced to 0 when dataCoverage < 0.60 */
+  score: number | null;
+  riskLevel: LegacyRiskLevel;
   dataCoverage: number;
   dataConfidence: number;
+  hardCapsApplied: string[];
+  methodologyVersion: string;
   checks: Array<{
     id: string;
     status: "pass" | "warn" | "fail" | "info";
@@ -48,15 +56,9 @@ export interface InspectPayload {
     rugcheck: string | null;
   };
   cached: boolean;
+  stale: boolean;
   checkedAt: string;
   warnings: string[];
-}
-
-function mapLegacyRiskLevel(level: string): RiskLevel {
-  if (level === "lower_risk") return "low";
-  if (level === "moderate") return "moderate";
-  if (level === "elevated" || level === "high") return "high";
-  return "unlisted";
 }
 
 function mapLegacyStatus(status: string): "pass" | "warn" | "fail" | "info" {
@@ -68,7 +70,8 @@ function mapLegacyStatus(status: string): "pass" | "warn" | "fail" | "info" {
 
 /**
  * Backward-compatible wrapper over `/api/v1/token/:chain/:address`
- * powered by the shared Phase 1 `analyzeToken` service.
+ * powered by the shared `analyzeToken` service.
+ * Strictly preserves `score: null` and `riskLevel: "insufficient_data"` when coverage < 60%.
  */
 export async function GET(req: NextRequest) {
   const mint = req.nextUrl.searchParams.get("mint")?.trim() || "";
@@ -132,20 +135,23 @@ export async function GET(req: NextRequest) {
           pairAgeHours: market.pairAgeHours,
         }
       : null,
-    score: risk.score ?? 0,
-    riskLevel: mapLegacyRiskLevel(risk.riskLevel),
+    score: risk.score,
+    riskLevel: risk.riskLevel,
     dataCoverage: risk.dataCoverage,
     dataConfidence: risk.dataConfidence,
+    hardCapsApplied: risk.hardCapsApplied,
+    methodologyVersion: risk.methodologyVersion,
     checks: legacyChecks,
     links: core.links,
     cached: envelope.meta.cached,
+    stale: envelope.meta.stale,
     checkedAt: envelope.meta.fetchedAt,
     warnings,
   };
 
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": "public, s-maxage=45, stale-while-revalidate=120",
+      "Cache-Control": "public, s-maxage=45, stale-while-revalidate=300",
     },
   });
 }

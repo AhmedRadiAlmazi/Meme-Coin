@@ -18,6 +18,7 @@ export default function RadarPageClient() {
     discoverFull: t5(lang, { en: "Discover", ar: "اكتشاف العملات", zh: "发现代币", es: "Descubrir", ru: "Обзор токенов" }),
     compare: t5(lang, { en: "Compare", ar: "مقارنة", zh: "对比", es: "Comparar", ru: "Сравнение" }),
     watchlists: t5(lang, { en: "Watchlists", ar: "المراقبة", zh: "自选", es: "Seguimiento", ru: "Избранное" }),
+    alerts: t5(lang, { en: "Alerts", ar: "التنبيهات", zh: "提醒", es: "Alertas", ru: "Оповещения" }),
     status: t5(lang, { en: "Status", ar: "الحالة", zh: "状态", es: "Estado", ru: "Статус" }),
     statusFull: t5(lang, { en: "Status", ar: "حالة النظام", zh: "系统状态", es: "Estado", ru: "Статус системы" }),
     methodology: t5(lang, { en: "Methodology", ar: "المنهجية", zh: "方法论", es: "Metodología", ru: "Методология" }),
@@ -114,6 +115,7 @@ export default function RadarPageClient() {
             <Link href="/discover" className="text-cyan-300 hover:text-cyan-200">{navLabels.discoverFull}</Link>
             <Link href="/compare" className="text-cyan-300 hover:text-cyan-200">{navLabels.compare}</Link>
             <Link href="/watchlists" className="text-cyan-300 hover:text-cyan-200">{navLabels.watchlists}</Link>
+            <Link href="/alerts" className="text-cyan-300 hover:text-cyan-200">{navLabels.alerts}</Link>
             <Link href="/status" className="hover:text-white">{navLabels.statusFull}</Link>
             <Link href="/methodology" className="hover:text-white">{navLabels.methodology}</Link>
             <Link href="/sources" className="hover:text-white">{navLabels.sources}</Link>

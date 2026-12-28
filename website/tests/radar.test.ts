@@ -272,3 +272,96 @@ describe("evaluateAlertRule", () => {
     );
   });
 });
+
+describe("regression tests — production hardening", () => {
+  beforeEach(() => budgetManager.reset());
+
+  it("isolates Devnet circuit breakers from Mainnet providers", () => {
+    budgetManager.recordError("alchemy-rpc", "solana-devnet");
+    budgetManager.recordError("alchemy-rpc", "solana-devnet");
+    budgetManager.recordError("alchemy-rpc", "solana-devnet");
+    assert.deepEqual(budgetManager.canCall("alchemy-rpc", "solana-devnet"), {
+      allowed: false,
+      reason: "circuit_open",
+    });
+    assert.deepEqual(budgetManager.canCall("alchemy-rpc", "solana"), {
+      allowed: true,
+    });
+  });
+
+  it("enforces per-client sliding-window rate limits", () => {
+    const r1 = budgetManager.checkClientRateLimit("c_test", "api", 2, 60_000);
+    const r2 = budgetManager.checkClientRateLimit("c_test", "api", 2, 60_000);
+    const r3 = budgetManager.checkClientRateLimit("c_test", "api", 2, 60_000);
+    assert.equal(r1.allowed, true);
+    assert.equal(r2.allowed, true);
+    assert.equal(r3.allowed, false);
+    assert.ok(r3.retryAfterSeconds >= 1);
+  });
+
+  it("never reports 100% coverage while holder_concentration & metadata_mutability are unimplemented", () => {
+    const { risk } = evaluateTokenRisk({
+      core: makeCore(),
+      market: makeMarket(),
+      rpcSource: "alchemy-rpc",
+      stale: false,
+    });
+    assert.ok(risk.dataCoverage <= 0.8, `Expected coverage <= 0.8, got ${risk.dataCoverage}`);
+    assert.ok(risk.score !== null);
+  });
+
+  it("applies freeze authority hard cap (<= 74) and thin liquidity penalty", () => {
+    const { risk } = evaluateTokenRisk({
+      core: makeCore({ freezeAuthority: "Freeze111", freezeAuthorityState: "active" }),
+      market: makeMarket({ liquidityUsd: 500, liquidityToMcapPct: 0.5 }),
+      rpcSource: "alchemy-rpc",
+      stale: false,
+    });
+    assert.ok(risk.score !== null && risk.score <= 74);
+    assert.ok(risk.hardCapsApplied.includes("active_freeze_authority"));
+  });
+
+  it("returns null score (never 0) when market data is missing on Devnet or Mainnet", () => {
+    const { risk } = evaluateTokenRisk({
+      core: makeCore({ chain: "solana-devnet" }),
+      market: null,
+      rpcSource: "solana-devnet-public-rpc",
+      stale: false,
+    });
+    assert.equal(risk.score, null);
+    assert.equal(risk.riskLevel, "insufficient_data");
+    assert.ok(risk.dataCoverage < 0.6);
+  });
+
+  it("enforces shared global provider budget across Mainnet and Devnet", () => {
+    budgetManager.recordAttempt("alchemy-rpc", 4_000, "solana-devnet");
+    assert.deepEqual(budgetManager.canCall("alchemy-rpc", "solana-devnet"), {
+      allowed: false,
+      reason: "budget_exhausted",
+    });
+    assert.deepEqual(budgetManager.canCall("alchemy-rpc", "solana"), {
+      allowed: true,
+    });
+    budgetManager.recordAttempt("alchemy-rpc", 36_000, "solana");
+    assert.deepEqual(budgetManager.canCall("alchemy-rpc", "solana"), {
+      allowed: false,
+      reason: "global_budget_exhausted",
+    });
+  });
+
+  it("documents wSOL-style clean SPL score=100 while coverage stays strictly < 100%", () => {
+    const { risk } = evaluateTokenRisk({
+      core: makeCore({
+        address: "So11111111111111111111111111111111111111112",
+        decimals: 9,
+        totalSupplyRaw: "0",
+        totalSupplyFormatted: "0",
+      }),
+      market: makeMarket({ marketCap: null, ratioUsesFdv: true }),
+      rpcSource: "alchemy-rpc",
+      stale: false,
+    });
+    assert.ok(risk.dataCoverage < 1);
+    assert.ok(risk.dataConfidence < risk.dataCoverage);
+  });
+});

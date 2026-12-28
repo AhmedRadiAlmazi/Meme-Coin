@@ -187,7 +187,7 @@ export default function DiscoverPageClient() {
                       <td
                         className={`font-mono-num px-4 py-3 text-end ${
                           (item.priceChange24h ?? 0) > 0
-                            ? "text-emerald-400"
+                            ? "text-cyan-300"
                             : (item.priceChange24h ?? 0) < 0
                               ? "text-rose-400"
                               : "text-slate-400"

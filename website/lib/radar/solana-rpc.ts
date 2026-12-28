@@ -166,13 +166,13 @@ export async function fetchSolanaTokenCore(
   const fetchedAt = new Date().toISOString();
 
   for (const ep of endpoints) {
-    const gate = budgetManager.canCall(ep.id);
+    const gate = budgetManager.canCall(ep.id, chain);
     if (!gate.allowed) {
       warnings.push(`${ep.id} skipped (${gate.reason}).`);
       continue;
     }
 
-    budgetManager.recordAttempt(ep.id, 1);
+    budgetManager.recordAttempt(ep.id, 1, chain);
     try {
       const res = await fetchWithTimeout(ep.url, {
         method: "POST",
@@ -189,7 +189,7 @@ export async function fetchSolanaTokenCore(
       });
 
       if (!res.ok) {
-        budgetManager.recordError(ep.id);
+        budgetManager.recordError(ep.id, chain);
         warnings.push(`${ep.id} returned HTTP ${res.status}.`);
         continue;
       }
@@ -216,12 +216,12 @@ export async function fetchSolanaTokenCore(
       };
 
       if (json.error) {
-        budgetManager.recordError(ep.id);
+        budgetManager.recordError(ep.id, chain);
         warnings.push(`${ep.id} returned RPC error.`);
         continue;
       }
 
-      budgetManager.recordSuccess(ep.id);
+      budgetManager.recordSuccess(ep.id, chain);
       const value = json.result?.value;
       const isDevnet = chain === "solana-devnet";
       const solscanSuffix = isDevnet ? "?cluster=devnet" : "";
@@ -318,7 +318,7 @@ export async function fetchSolanaTokenCore(
         warnings,
       };
     } catch {
-      budgetManager.recordError(ep.id);
+      budgetManager.recordError(ep.id, chain);
       warnings.push(`${ep.id} unreachable or timed out.`);
     }
   }

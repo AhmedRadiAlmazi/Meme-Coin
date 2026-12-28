@@ -251,6 +251,13 @@ article[id] {
   border-color: var(--status-unavailable-border);
 }
 
+/* Neutral risk badge for "Lower Observed Risk" — intentionally NOT green so it never implies guaranteed safety */
+.badge-neutral-risk {
+  color: #bae6fd;
+  background-color: rgba(56, 189, 248, 0.12);
+  border-color: rgba(125, 211, 252, 0.36);
+}
+
 /* Loading Skeleton */
 .skeleton {
   background: linear-gradient(

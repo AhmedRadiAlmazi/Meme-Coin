@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Radar } from "lucide-react";
+import { Menu, Radar, X } from "lucide-react";
 import CosmicBackdrop from "@/components/CosmicBackdrop";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getLangDir, isValidLang, t5, type Lang } from "@/lib/i18n";
@@ -44,6 +44,7 @@ export default function RadarShell({
   children: ReactNode;
 }) {
   const dir = getLangDir(lang);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const l = {
     skip: t5(lang, {
@@ -67,6 +68,7 @@ export default function RadarShell({
       compare: t5(lang, { en: "Compare", ar: "مقارنة", zh: "对比", es: "Comparar", ru: "Сравнение" }),
       wallets: t5(lang, { en: "Wallets", ar: "المحافظ", zh: "钱包", es: "Wallets", ru: "Кошельки" }),
       watchlists: t5(lang, { en: "Watchlists", ar: "المراقبة", zh: "自选", es: "Seguimiento", ru: "Избранное" }),
+      alerts: t5(lang, { en: "Alerts", ar: "التنبيهات", zh: "提醒", es: "Alertas", ru: "Оповещения" }),
       status: t5(lang, { en: "Status", ar: "الحالة", zh: "状态", es: "Estado", ru: "Статус" }),
       systemStatus: t5(lang, { en: "Status", ar: "حالة النظام", zh: "系统状态", es: "Estado del sistema", ru: "Статус системы" }),
       methodology: t5(lang, { en: "Risk Methodology", ar: "منهجية المخاطر", zh: "风险方法论", es: "Metodología", ru: "Методология" }),
@@ -75,6 +77,7 @@ export default function RadarShell({
       privacy: t5(lang, { en: "Privacy", ar: "الخصوصية", zh: "隐私", es: "Privacidad", ru: "Конфиденциальность" }),
       terms: t5(lang, { en: "Terms", ar: "الشروط", zh: "条款", es: "Términos", ru: "Условия" }),
       selectLang: t5(lang, { en: "Select language", ar: "اختر اللغة", zh: "选择语言", es: "Seleccionar idioma", ru: "Выбрать язык" }),
+      toggleMenu: t5(lang, { en: "Toggle navigation menu", ar: "فتح أو إغلاق القائمة", zh: "切换导航菜单", es: "Abrir menú de navegación", ru: "Открыть меню навигации" }),
     },
     footerNote: t5(lang, {
       en: "FALQO Radar — Read-only blockchain intelligence. No wallet connection required. Informational only, not financial advice.",
@@ -84,6 +87,16 @@ export default function RadarShell({
       ru: "FALQO Radar — аналитика блокчейна только для чтения. Без подключения кошелька. Только для информации, не финансовый совет.",
     }),
   };
+
+  const navItems = [
+    { href: "/radar", label: l.nav.radar, icon: true },
+    { href: "/discover", label: l.nav.discover },
+    { href: "/compare", label: l.nav.compare },
+    { href: "/wallet", label: l.nav.wallets },
+    { href: "/watchlists", label: l.nav.watchlists },
+    { href: "/alerts", label: l.nav.alerts },
+    { href: "/status", label: l.nav.status },
+  ];
 
   return (
     <div
@@ -97,8 +110,8 @@ export default function RadarShell({
       <CosmicBackdrop />
 
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070b16]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/radar"
               className="flex shrink-0 items-center gap-2 font-bold tracking-tight text-white"
@@ -114,59 +127,62 @@ export default function RadarShell({
             </Link>
             {sectionTitle && (
               <>
-                <span className="text-slate-600" aria-hidden="true">/</span>
-                <span className="truncate text-xs font-semibold text-cyan-300 sm:text-sm">
+                <span className="hidden text-slate-600 sm:inline" aria-hidden="true">/</span>
+                <span className="hidden truncate text-xs font-semibold text-cyan-300 sm:inline sm:text-sm">
                   {sectionTitle}
                 </span>
               </>
             )}
           </div>
 
-          <nav className="flex items-center gap-1.5 sm:gap-2">
-            <Link
-              href="/radar"
-              className="hidden items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-            >
-              <Radar className="h-3.5 w-3.5 text-cyan-400" />
-              {l.nav.radar}
-            </Link>
-            <Link
-              href="/discover"
-              className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-            >
-              {l.nav.discover}
-            </Link>
-            <Link
-              href="/compare"
-              className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-            >
-              {l.nav.compare}
-            </Link>
-            <Link
-              href="/wallet"
-              className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-            >
-              {l.nav.wallets}
-            </Link>
-            <Link
-              href="/watchlists"
-              className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-            >
-              {l.nav.watchlists}
-            </Link>
-            <Link
-              href="/status"
-              className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white lg:inline-flex"
-            >
-              {l.nav.status}
-            </Link>
+          <nav className="flex items-center gap-1 sm:gap-1.5" aria-label="Primary">
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="hidden items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
+              >
+                {item.icon && <Radar className="h-3.5 w-3.5 text-cyan-400" />}
+                {item.label}
+              </Link>
+            ))}
             <LanguageSwitcher
               lang={lang}
               onChange={onChangeLang}
               ariaLabel={l.nav.selectLang}
             />
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-expanded={mobileOpen}
+              aria-label={l.nav.toggleMenu}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#131e35] text-slate-100 transition hover:border-cyan-400/60 md:hidden"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </nav>
         </div>
+
+        {mobileOpen && (
+          <nav
+            aria-label="Mobile"
+            className="border-t border-slate-800/80 bg-[#070b16]/98 px-4 py-3 md:hidden"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0f172e] px-3 py-2 text-xs font-medium text-slate-100 hover:border-cyan-400/50 hover:text-white"
+                >
+                  {item.icon && <Radar className="h-3.5 w-3.5 text-cyan-400" />}
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
       </header>
 
       <main
@@ -181,6 +197,11 @@ export default function RadarShell({
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[var(--text-secondary)]">
             <Link href="/" className="hover:text-white">{l.nav.home}</Link>
             <Link href="/radar" className="hover:text-white">{l.nav.radar}</Link>
+            <Link href="/discover" className="hover:text-white">{l.nav.discover}</Link>
+            <Link href="/compare" className="hover:text-white">{l.nav.compare}</Link>
+            <Link href="/wallet" className="hover:text-white">{l.nav.wallets}</Link>
+            <Link href="/watchlists" className="hover:text-white">{l.nav.watchlists}</Link>
+            <Link href="/alerts" className="hover:text-white">{l.nav.alerts}</Link>
             <Link href="/status" className="hover:text-white">{l.nav.systemStatus}</Link>
             <Link href="/methodology" className="hover:text-white">{l.nav.methodology}</Link>
             <Link href="/sources" className="hover:text-white">{l.nav.sources}</Link>

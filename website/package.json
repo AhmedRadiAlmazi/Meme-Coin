@@ -7,10 +7,21 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "node -e \"require('fs').rmSync('.next/types',{recursive:true,force:true})\" && npx next typegen && tsc --noEmit",
+    "test": "npx tsx --test tests/radar.test.ts",
+    "test:i18n": "npx tsx scripts/check-i18n.ts",
+    "audit:security": "npm audit --audit-level=high",
+    "predeploy:check": "npm run typecheck && npm run test && npm run test:i18n && npm run build:vinext && npm run audit:security",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "vinext-cloudflare deploy"
+    "deploy:vinext": "echo \"BLOCKED: Production deploy requires explicit owner approval after running npm run predeploy:check\" && exit 1"
+  },
+  "overrides": {
+    "fflate": "0.7.5",
+    "next": {
+      "postcss": "8.5.35"
+    }
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",

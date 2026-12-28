@@ -104,13 +104,22 @@ export default function FalconRadar({
   }
 
   const riskBadgeClass =
-    result?.riskLevel === "low"
-      ? "badge-verified"
+    result?.riskLevel === "lower_risk"
+      ? "badge-neutral-risk"
       : result?.riskLevel === "moderate"
         ? "badge-pending"
-        : result?.riskLevel === "high"
+        : result?.riskLevel === "elevated" || result?.riskLevel === "high"
           ? "badge-danger"
           : "badge-unavailable";
+
+  const riskDisplayKey: keyof typeof t.riskLevels =
+    result?.riskLevel === "lower_risk"
+      ? "low"
+      : result?.riskLevel === "moderate"
+        ? "moderate"
+        : result?.riskLevel === "elevated" || result?.riskLevel === "high"
+          ? "high"
+          : "unlisted";
 
   const isOnChainCheck = (id: string) =>
     id === "mint_authority" ||
@@ -131,7 +140,7 @@ export default function FalconRadar({
             : Info;
     const tone =
       chk.status === "pass"
-        ? "text-emerald-400"
+        ? "text-cyan-300"
         : chk.status === "fail"
           ? "text-rose-400"
           : chk.status === "warn"
@@ -445,27 +454,49 @@ export default function FalconRadar({
                 </p>
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4">
                 <div className="text-end">
                   <div className="text-xs text-[var(--text-muted)]">{t.scoreLabel}</div>
                   <div className="font-mono-num text-2xl font-extrabold text-white">
-                    {result.score}
-                    <span className="text-sm font-medium text-slate-400">/100</span>
+                    {result.score !== null ? (
+                      <>
+                        {result.score}
+                        <span className="text-sm font-medium text-slate-400">/100</span>
+                      </>
+                    ) : (
+                      <span>—</span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-end">
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {t5(lang, { en: "Coverage", ar: "التغطية", zh: "覆盖率", es: "Cobertura", ru: "Покрытие" })}
+                  </div>
+                  <div className="font-mono-num text-sm font-bold text-cyan-300">
+                    {Math.round(result.dataCoverage * 100)}%
+                  </div>
+                </div>
+                <div className="text-end">
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {t5(lang, { en: "Confidence", ar: "الثقة", zh: "置信度", es: "Confianza", ru: "Доверие" })}
+                  </div>
+                  <div className="font-mono-num text-sm font-bold text-amber-300">
+                    {Math.round(result.dataConfidence * 100)}%
                   </div>
                 </div>
                 <span className={`status-badge ${riskBadgeClass}`}>
-                  {result.riskLevel === "low" ? (
+                  {result.riskLevel === "lower_risk" ? (
                     <ShieldCheck className="h-3.5 w-3.5" />
                   ) : (
                     <ShieldAlert className="h-3.5 w-3.5" />
                   )}
-                  {t.riskLevels[result.riskLevel]}
+                  {t.riskLevels[riskDisplayKey]}
                 </span>
               </div>
             </div>
 
             <p className="mt-3 border-t border-slate-800/80 pt-3 text-xs text-[var(--text-secondary)]">
-              {t.riskExplainers[result.riskLevel]}
+              {t.riskExplainers[riskDisplayKey]}
             </p>
 
             {/* Data Source & Timestamp */}
@@ -485,7 +516,9 @@ export default function FalconRadar({
                 </span>
               </span>
               {result.cached && (
-                <span className="status-badge badge-unavailable">{t.cachedLabel}</span>
+                <span className="status-badge badge-unavailable">
+                  {t5(lang, { en: "Cached snapshot", ar: "لقطة مخبأة مؤقتاً", zh: "缓存快照", es: "Instantánea en caché", ru: "Кэшированный снимок" })}
+                </span>
               )}
             </div>
           </div>
@@ -576,7 +609,7 @@ export default function FalconRadar({
               <a
                 href={result.links.solscan}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer nofollow"
                 className="btn-secondary px-3 py-1.5 text-xs"
               >
                 Solscan ({result.cluster === "devnet" ? "Devnet" : "Mainnet"})
@@ -586,7 +619,7 @@ export default function FalconRadar({
                 <a
                   href={result.links.dexscreener}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer nofollow"
                   className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   DexScreener <ExternalLink className="h-3 w-3" />
@@ -596,7 +629,7 @@ export default function FalconRadar({
                 <a
                   href={result.links.rugcheck}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer nofollow"
                   className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   RugCheck <ExternalLink className="h-3 w-3" />
