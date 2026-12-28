@@ -264,6 +264,39 @@ export function isSupportedTimeframe(tf: string): boolean {
   return tf in TF_MAP;
 }
 
+export async function fetchGeckoTopPoolForMint(mintAddress: string): Promise<string | null> {
+  const cacheKey = `v1:gecko-top-pool:solana:${mintAddress}`;
+  const cached = await cacheGet<string>(cacheKey);
+  if (cached?.value) return cached.value;
+
+  const gate = budgetManager.canCall("geckoterminal");
+  if (!gate.allowed) return null;
+
+  budgetManager.recordAttempt("geckoterminal", 1);
+  try {
+    const url = `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${encodeURIComponent(mintAddress)}/pools?page=1`;
+    const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) {
+      budgetManager.recordError("geckoterminal");
+      return null;
+    }
+    budgetManager.recordSuccess("geckoterminal");
+    const json = (await res.json()) as { data?: GeckoPoolItem[] };
+    const pools = json.data ?? [];
+    const top = pools
+      .filter((p) => typeof p.attributes?.address === "string" && p.attributes.address.length > 0)
+      .sort((a, b) => (parseNum(b.attributes?.reserve_in_usd) ?? 0) - (parseNum(a.attributes?.reserve_in_usd) ?? 0))[0];
+    const poolAddr = top?.attributes?.address ?? null;
+    if (poolAddr) {
+      await cacheSet(cacheKey, poolAddr, 600, 1800);
+    }
+    return poolAddr;
+  } catch {
+    budgetManager.recordError("geckoterminal");
+    return null;
+  }
+}
+
 export async function fetchTokenOhlcv(
   poolAddress: string,
   timeframe: string

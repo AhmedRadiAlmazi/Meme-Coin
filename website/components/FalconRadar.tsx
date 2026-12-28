@@ -20,6 +20,14 @@ import {
 } from "lucide-react";
 import { content, getLangLocale, t5, type Lang } from "@/lib/i18n";
 import { DEVNET_EVIDENCE } from "@/lib/evidence";
+import {
+  formatCompactUsd,
+  formatExactUsd,
+  formatHardCapLabel,
+  formatPairAge,
+  formatRatioPct,
+} from "@/lib/radar/format";
+import TokenSearchAutocomplete from "@/components/TokenSearchAutocomplete";
 import type { InspectPayload } from "@/app/api/inspect/route";
 
 const SAMPLE_MINTS = {
@@ -150,6 +158,38 @@ export default function FalconRadar({
     const label = t.checks[chk.id as keyof typeof t.checks] ?? chk.id;
     const help = t.checkHelp[chk.id as keyof typeof t.checkHelp];
 
+    // Dynamic authority state label — never hardcode "Revoked" when active!
+    let authorityStateBadge: string | null = null;
+    if (chk.id === "mint_authority" && result) {
+      const s = result.security.mintAuthority;
+      authorityStateBadge =
+        lang === "ar"
+          ? s === "revoked"
+            ? "ملغاة"
+            : s === "active"
+              ? "نشطة"
+              : "غير معروفة"
+          : s === "revoked"
+            ? "Revoked"
+            : s === "active"
+              ? "Active"
+              : "Unknown";
+    } else if (chk.id === "freeze_authority" && result) {
+      const s = result.security.freezeAuthority;
+      authorityStateBadge =
+        lang === "ar"
+          ? s === "revoked"
+            ? "ملغاة"
+            : s === "active"
+              ? "نشطة"
+              : "غير معروفة"
+          : s === "revoked"
+            ? "Revoked"
+            : s === "active"
+              ? "Active"
+              : "Unknown";
+    }
+
     return (
       <div
         key={chk.id}
@@ -158,7 +198,22 @@ export default function FalconRadar({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
-            <span className="text-sm font-semibold text-white">{label}</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-semibold text-white">{label}</span>
+              {authorityStateBadge && (
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                    chk.status === "pass"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : chk.status === "fail"
+                        ? "bg-rose-500/15 text-rose-300"
+                        : "bg-slate-700/80 text-slate-300"
+                  }`}
+                >
+                  {authorityStateBadge}
+                </span>
+              )}
+            </div>
           </div>
           <span className="font-mono-num shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs text-slate-200">
             {chk.points}/{chk.maxPoints}
@@ -253,47 +308,17 @@ export default function FalconRadar({
       {/* Control Panel */}
       <form onSubmit={handleSubmit} className="card-surface mt-6 rounded-2xl p-4 sm:p-6">
         <div className="flex flex-col gap-3 lg:flex-row">
-          {/* Mint Input with Paste & Clear (forced LTR box so icon & buttons stay crisp in AR/EN) */}
-          <div dir="ltr" className="relative flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={mint}
-              onChange={(e) => setMint(e.target.value)}
-              placeholder={t.placeholder}
-              aria-label={t.placeholder}
-              spellCheck={false}
-              autoComplete="off"
-              dir="ltr"
-              className="font-mono-num w-full rounded-xl border border-slate-600/80 bg-[#070b16] py-3 pl-10 pr-24 text-sm text-slate-100 placeholder:font-sans placeholder:text-slate-400 focus:border-cyan-400"
-            />
-            <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
-              {mint ? (
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  aria-label={t.clearBtn}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{t.clearBtn}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handlePaste}
-                  aria-label={t.pasteBtn}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-cyan-200 transition hover:border-cyan-400/60 hover:text-white"
-                >
-                  <ClipboardPaste className="h-3.5 w-3.5" />
-                  <span>{t.pasteBtn}</span>
-                </button>
-              )}
-            </div>
-          </div>
+          {/* Name / Symbol / Mint Search Autocomplete */}
+          <TokenSearchAutocomplete
+            lang={lang}
+            chain={cluster === "devnet" ? "solana-devnet" : "solana"}
+            initialValue={mint}
+            onInputChange={(val) => setMint(val)}
+            onSelect={(hit) => {
+              setMint(hit.address);
+              runInspect(hit.address, cluster);
+            }}
+          />
 
           {/* Cluster Segmented Toggle */}
           <div
@@ -496,8 +521,24 @@ export default function FalconRadar({
             </div>
 
             <p className="mt-3 border-t border-slate-800/80 pt-3 text-xs text-[var(--text-secondary)]">
-              {t.riskExplainers[riskDisplayKey]}
+              {t.riskExplainers[riskDisplayKey]}{" "}
+              {Math.round(result.dataCoverage * 100) < 100 && (
+                <span className="text-cyan-200/90">
+                  {t5(lang, {
+                    en: `Score covers checked factors only; ${100 - Math.round(result.dataCoverage * 100)}% of risk factors were not evaluated.`,
+                    ar: `النتيجة تخص المؤشرات التي تم فحصها فقط. لم يتم تقييم ${100 - Math.round(result.dataCoverage * 100)}% من عوامل المخاطر.`,
+                    zh: `评分仅覆盖已检查的指标，仍有 ${100 - Math.round(result.dataCoverage * 100)}% 的风险因素未评估。`,
+                    es: `La puntuación solo cubre factores evaluados; el ${100 - Math.round(result.dataCoverage * 100)}% no fue evaluado.`,
+                    ru: `Оценка охватывает только проверенные факторы; ${100 - Math.round(result.dataCoverage * 100)}% факторов не оценивались.`,
+                  })}
+                </span>
+              )}
             </p>
+            {result.hardCapsApplied?.length > 0 && (
+              <div className="mt-2 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {result.hardCapsApplied.map((cap) => formatHardCapLabel(cap, lang)).join(" · ")}
+              </div>
+            )}
 
             {/* Data Source & Timestamp */}
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)]">
@@ -561,44 +602,40 @@ export default function FalconRadar({
                 {result.decimals ?? "—"}
               </div>
             </div>
-            <div className="card-surface rounded-xl p-4">
+            <div className="card-surface rounded-xl p-4" title={formatExactUsd(result.market?.priceUsd)}>
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.price}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {fmtUsd(result.market?.priceUsd ?? null)}
+                {formatCompactUsd(result.market?.priceUsd)}
               </div>
             </div>
-            <div className="card-surface rounded-xl p-4">
+            <div className="card-surface rounded-xl p-4" title={formatExactUsd(result.market?.marketCap ?? result.market?.fdv)}>
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.marketCap}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {fmtUsd(result.market?.marketCap ?? result.market?.fdv ?? null)}
+                {formatCompactUsd(result.market?.marketCap ?? result.market?.fdv)}
               </div>
             </div>
-            <div className="card-surface rounded-xl p-4">
+            <div className="card-surface rounded-xl p-4" title={formatExactUsd(result.market?.liquidityUsd)}>
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.liquidity}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {fmtUsd(result.market?.liquidityUsd ?? null)}
+                {formatCompactUsd(result.market?.liquidityUsd)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.liqRatio}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {result.market?.liquidityToMcapPct != null
-                  ? `${result.market.liquidityToMcapPct}%`
-                  : "—"}
+                {formatRatioPct(result.market?.liquidityToMcapPct)}
               </div>
             </div>
-            <div className="card-surface rounded-xl p-4">
+            <div className="card-surface rounded-xl p-4" title={formatExactUsd(result.market?.volume24hUsd)}>
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.volume24h}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {fmtUsd(result.market?.volume24hUsd ?? null)}
+                {formatCompactUsd(result.market?.volume24hUsd)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
               <div className="text-xs text-[var(--text-muted)]">{t.metrics.pairAge}</div>
               <div className="font-mono-num mt-1 text-base font-bold text-white">
-                {result.market?.pairAgeHours != null
-                  ? `${result.market.pairAgeHours}h`
-                  : "—"}
+                {formatPairAge(result.market?.pairAgeHours, lang)}
               </div>
             </div>
           </div>

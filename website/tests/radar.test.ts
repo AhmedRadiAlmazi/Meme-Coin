@@ -365,3 +365,25 @@ describe("regression tests — production hardening", () => {
     assert.ok(risk.dataConfidence < risk.dataCoverage);
   });
 });
+
+describe("RC2 human-readable formatters", () => {
+  it("formats compact USD, small ratios (<0.01%), pair age, and hard cap labels cleanly", async () => {
+    const {
+      formatCompactUsd,
+      formatRatioPct,
+      formatPairAge,
+      formatHardCapLabel,
+      formatCheckStatusLabel,
+    } = await import("../lib/radar/format");
+
+    assert.equal(formatCompactUsd(1_834_249.02), "$1.83M");
+    assert.equal(formatCompactUsd(69_425_725_324), "$69.43B");
+    assert.equal(formatRatioPct(0.0026), "<0.01%");
+    assert.equal(formatRatioPct(0), "0%");
+    assert.equal(formatPairAge(20767.9, "en"), "~2y 4mo");
+    assert.equal(formatPairAge(20767.9, "ar"), "سنتان و4 أشهر تقريباً");
+    assert.ok(formatHardCapLabel("active_mint_authority", "ar").includes("نشطة"));
+    assert.equal(formatCheckStatusLabel("high_risk", "mint_authority", "active", "ar"), "نشطة");
+    assert.equal(formatCheckStatusLabel("verified", "mint_authority", "revoked", "en"), "Revoked");
+  });
+});

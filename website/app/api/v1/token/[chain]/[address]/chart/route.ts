@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fetchTokenOhlcv, isSupportedTimeframe } from "@/lib/radar/discovery";
+import {
+  fetchGeckoTopPoolForMint,
+  fetchTokenOhlcv,
+  isSupportedTimeframe,
+} from "@/lib/radar/discovery";
 import { analyzeToken, buildEnvelope } from "@/lib/radar/token-service";
 import { isValidSolanaAddress, parseChainId } from "@/lib/radar/validators";
 
@@ -56,33 +60,42 @@ export async function GET(
     poolAddress = tokenRes.data?.market?.pairAddress ?? "";
   }
 
-  if (!poolAddress) {
+  let envelope = poolAddress ? await fetchTokenOhlcv(poolAddress, tf) : null;
+
+  // Fallback: DexScreener's primary pool address may not be indexed on GeckoTerminal
+  // (e.g. USDC). Query GeckoTerminal's own top pool for the mint and retry OHLCV.
+  if (!envelope || !envelope.ok || !envelope.data || envelope.data.candles.length === 0) {
+    const geckoPool = await fetchGeckoTopPoolForMint(address);
+    if (geckoPool && geckoPool !== poolAddress) {
+      envelope = await fetchTokenOhlcv(geckoPool, tf);
+    }
+  }
+
+  if (!envelope || !envelope.ok || !envelope.data) {
     return NextResponse.json(
-      buildEnvelope({
-        ok: false,
-        chain,
-        data: null,
-        source: [],
-        status: "unavailable",
-        coverage: 0,
-        errors: [
-          {
-            code: "NOT_FOUND",
-            message: "No primary trading pool was found for historical candles.",
-          },
-        ],
-      }),
-      { status: 404 }
+      envelope ??
+        buildEnvelope({
+          ok: false,
+          chain,
+          data: null,
+          source: [],
+          status: "unavailable",
+          coverage: 0,
+          errors: [
+            {
+              code: "NOT_FOUND",
+              message: "No trading pool with historical candles was found on GeckoTerminal.",
+            },
+          ],
+        }),
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 
-  const envelope = await fetchTokenOhlcv(poolAddress, tf);
   return NextResponse.json(envelope, {
-    status: envelope.ok ? 200 : 503,
+    status: 200,
     headers: {
-      "Cache-Control": envelope.ok
-        ? "public, s-maxage=180, stale-while-revalidate=300"
-        : "no-store",
+      "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
     },
   });
 }

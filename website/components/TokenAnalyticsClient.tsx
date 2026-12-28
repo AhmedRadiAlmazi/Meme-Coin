@@ -28,11 +28,50 @@ import AuthenticityGuideCard from "@/components/AuthenticityGuideCard";
 import { getLangLocale, t5, type Lang } from "@/lib/i18n";
 import { detectTokenAnomalies } from "@/lib/radar/anomalies";
 import {
+  formatCheckStatusLabel,
+  formatCompactUsd,
+  formatExactUsd,
+  formatHardCapLabel,
+  formatPairAge,
+} from "@/lib/radar/format";
+import {
   exportTokenReportCsv,
   exportTokenReportJson,
   formatShareSummary,
 } from "@/lib/radar/reports";
 import { isInWatchlist, toggleWatchlistItem } from "@/lib/radar/watchlists";
+import { recordRecentToken } from "@/lib/radar/recent";
+
+const HARD_CAP_LABELS: Record<string, Record<Lang, string>> = {
+  active_mint_authority: {
+    en: "Active Mint Authority (score capped at 59)",
+    ar: "صلاحية الإصدار نشطة — يمكن إصدار عملات إضافية (سقف الدرجة 59)",
+    zh: "铸造权限仍启用（评分上限 59）",
+    es: "Autoridad de emisión activa (tope de puntuación 59)",
+    ru: "Активные права минта (макс. балл 59)",
+  },
+  active_freeze_authority: {
+    en: "Active Freeze Authority (score capped at 74)",
+    ar: "صلاحية التجميد نشطة — يمكن تجميد الحسابات (سقف الدرجة 74)",
+    zh: "冻结权限仍启用（评分上限 74）",
+    es: "Autoridad de congelación activa (tope 74)",
+    ru: "Активные права заморозки (макс. балл 74)",
+  },
+  token_2022_permanent_delegate: {
+    en: "Token-2022 Permanent Delegate enabled (score capped at 55)",
+    ar: "مفوض دائم مفعّل في Token-2022 (سقف الدرجة 55)",
+    zh: "Token-2022 永久代理已启用（评分上限 55）",
+    es: "Delegado permanente Token-2022 activo (tope 55)",
+    ru: "Постоянный делегат Token-2022 (макс. балл 55)",
+  },
+  token_2022_default_frozen: {
+    en: "Token-2022 Default Account State is Frozen (score capped at 34)",
+    ar: "الحالة الافتراضية للحسابات مجمدة في Token-2022 (سقف الدرجة 34)",
+    zh: "Token-2022 默认账户状态为冻结（评分上限 34）",
+    es: "Estado predeterminado congelado en Token-2022 (tope 34)",
+    ru: "Состояние счетов по умолчанию заморожено (макс. балл 34)",
+  },
+};
 import type {
   ApiEnvelope,
   CheckStatus,
@@ -343,7 +382,18 @@ export default function TokenAnalyticsClient({
     fetch(`/api/v1/token/${encodeURIComponent(chain)}/${encodeURIComponent(address)}`)
       .then((r) => r.json())
       .then((json: ApiEnvelope<TokenAnalysisResult>) => {
-        if (active) setEnvelope(json);
+        if (active) {
+          setEnvelope(json);
+          if (json.ok && json.data) {
+            recordRecentToken({
+              chain: json.data.core.chain,
+              address: json.data.core.address,
+              symbol: json.data.market?.symbol ?? null,
+              name: json.data.market?.name ?? null,
+              viewedAt: new Date().toISOString(),
+            });
+          }
+        }
       })
       .catch(() => {
         if (active) setEnvelope(null);
@@ -519,7 +569,15 @@ export default function TokenAnalyticsClient({
                 )}
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {data.risk.score === null ? l.requiresCov : l.higherFewer}
+                {data.risk.score === null
+                  ? l.requiresCov
+                  : `${l.higherFewer} ${t5(lang, {
+                      en: `(${100 - Math.round(data.risk.dataCoverage * 100)}% not evaluated)`,
+                      ar: `(لم يتم تقييم ${100 - Math.round(data.risk.dataCoverage * 100)}% من العوامل)`,
+                      zh: `(仍有 ${100 - Math.round(data.risk.dataCoverage * 100)}% 未评估)`,
+                      es: `(${100 - Math.round(data.risk.dataCoverage * 100)}% sin evaluar)`,
+                      ru: `(${100 - Math.round(data.risk.dataCoverage * 100)}% не оценено)`,
+                    })}`}
               </p>
             </div>
             <div className="card-surface rounded-2xl p-5">
@@ -549,9 +607,15 @@ export default function TokenAnalyticsClient({
             )}
 
           {data.risk.hardCapsApplied.length > 0 && (
-            <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-4 text-xs text-rose-200">
-              <strong>{l.hardCaps}</strong>{" "}
-              <span className="font-mono-num">{data.risk.hardCapsApplied.join(", ")}</span>
+            <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-4 text-xs text-rose-200 space-y-1">
+              <strong className="block">{l.hardCaps}</strong>
+              <ul className="list-disc space-y-0.5 ps-5">
+                {data.risk.hardCapsApplied.map((code) => (
+                  <li key={code}>
+                    {HARD_CAP_LABELS[code]?.[lang] ?? code}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -559,19 +623,20 @@ export default function TokenAnalyticsClient({
             <h2 className="font-display text-lg font-bold text-white">{l.marketMetrics}</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
-                { label: l.price, val: fmtUsd(data.market?.priceUsd ?? null) },
-                { label: l.marketCap, val: fmtUsd(data.market?.marketCap ?? null) },
-                { label: l.fdv, val: fmtUsd(data.market?.fdv ?? null) },
-                { label: l.liquidity, val: fmtUsd(data.market?.liquidityUsd ?? null) },
-                { label: l.vol24h, val: fmtUsd(data.market?.volume24hUsd ?? null) },
-                { label: l.supply, val: data.core.totalSupplyFormatted ?? "—" },
-                { label: l.decimals, val: data.core.decimals?.toString() ?? "—" },
+                { label: l.price, val: formatCompactUsd(data.market?.priceUsd), exact: formatExactUsd(data.market?.priceUsd) },
+                { label: l.marketCap, val: formatCompactUsd(data.market?.marketCap), exact: formatExactUsd(data.market?.marketCap) },
+                { label: l.fdv, val: formatCompactUsd(data.market?.fdv), exact: formatExactUsd(data.market?.fdv) },
+                { label: l.liquidity, val: formatCompactUsd(data.market?.liquidityUsd), exact: formatExactUsd(data.market?.liquidityUsd) },
+                { label: l.vol24h, val: formatCompactUsd(data.market?.volume24hUsd), exact: formatExactUsd(data.market?.volume24hUsd) },
+                { label: l.supply, val: data.core.totalSupplyFormatted ?? "—", exact: data.core.totalSupplyRaw ?? undefined },
+                { label: l.decimals, val: data.core.decimals?.toString() ?? "—", exact: undefined },
                 {
                   label: l.pairAge,
-                  val: data.market?.pairAgeHours != null ? `${data.market.pairAgeHours}h` : "—",
+                  val: formatPairAge(data.market?.pairAgeHours, lang),
+                  exact: data.market?.pairAgeHours != null ? `${data.market.pairAgeHours}h` : undefined,
                 },
               ].map((m) => (
-                <div key={m.label} className="card-surface rounded-xl p-4">
+                <div key={m.label} className="card-surface rounded-xl p-4" title={m.exact}>
                   <div className="text-xs text-[var(--text-muted)]">{m.label}</div>
                   <div className="font-mono-num mt-1 text-base font-bold text-white">{m.val}</div>
                 </div>
@@ -681,7 +746,9 @@ export default function TokenAnalyticsClient({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                      <span className={st.tone}>{st.labels[lang]}</span>
+                      <span className={st.tone}>
+                        {formatCheckStatusLabel(chk.status, chk.id, chk.value, lang)}
+                      </span>
                       <span className="font-mono-num max-w-[140px] truncate">
                         {chk.value ?? "—"}
                       </span>

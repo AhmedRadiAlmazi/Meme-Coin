@@ -39,6 +39,13 @@ export default function AlertsPageClient() {
     invalidAddr: t5(lang, { en: "Invalid Solana address.", ar: "عنوان Solana غير صالح.", zh: "无效的 Solana 地址。", es: "Dirección de Solana no válida.", ru: "Неверный адрес Solana." }),
     invalidThreshold: t5(lang, { en: "Enter a valid threshold > 0.", ar: "أدخل قيمة حد صالحة أكبر من صفر.", zh: "请输入大于 0 的有效阈值。", es: "Introduce un umbral válido > 0.", ru: "Введите корректное значение > 0." }),
     empty: t5(lang, { en: "No local alerts configured yet.", ar: "لا توجد تنبيهات محلية بعد.", zh: "尚未配置任何本地提醒。", es: "Aún no hay alertas locales configuradas.", ru: "Локальные оповещения еще не настроены." }),
+    bgNote: t5(lang, {
+      en: "Note: Local alerts are checked manually on demand when you click Check Alerts Now. Background push notifications are not active on the free tier.",
+      ar: "تنويه: التنبيهات المحلية تُفحص عند الطلب فقط عند الضغط على «فحص التنبيهات الآن»، ولا تعمل في الخلفية تلقائياً.",
+      zh: "提示：本地提醒仅在您点击“立即检查提醒”时按需检查，暂不支持后台自动推送。",
+      es: "Nota: Las alertas locales se comprueban manualmente bajo demanda al pulsar Comprobar ahora. No se ejecutan en segundo plano.",
+      ru: "Примечание: локальные оповещения проверяются вручную по нажатию «Проверить сейчас» и не работают в фоновом режиме.",
+    }),
     lastCheck: t5(lang, { en: "Last check", ar: "آخر قراءة", zh: "上次检查", es: "Última comprobación", ru: "Последняя проверка" }),
     notChecked: t5(lang, { en: "Not checked yet", ar: "لم يُفحص بعد", zh: "尚未检查", es: "Sin comprobar", ru: "Еще не проверялось" }),
     on: t5(lang, { en: "On", ar: "مفعّل", zh: "开启", es: "Activa", ru: "Вкл" }),
@@ -184,6 +191,9 @@ export default function AlertsPageClient() {
               {l.addAlert}
             </button>
           </div>
+          <p className="rounded-lg border border-slate-800 bg-[#080d19] px-3 py-2 text-[11px] text-[var(--text-muted)]">
+            {l.bgNote}
+          </p>
         </form>
 
         <div className="space-y-3">

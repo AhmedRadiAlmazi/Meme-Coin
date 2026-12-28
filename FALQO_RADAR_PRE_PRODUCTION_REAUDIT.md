@@ -56,3 +56,10 @@
 3. موافقة المالك الصريحة على:
    - إبقاء `postcss` كتحذير build-time مؤقت أو التخطيط لترقية `next`/`vinext`.
    - رفع نسخة Preview من فرع `fix/radar-production-readiness` واختبار `CSP-Report-Only` قبل تفعيلها كـ Enforcing ثم ترقية Production.
+
+
+
+
+
+
+

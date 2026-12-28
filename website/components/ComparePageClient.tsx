@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { GitCompareArrows, Plus, Trash2 } from "lucide-react";
 import RadarShell, { useRadarLang } from "@/components/RadarShell";
+import TokenSearchAutocomplete from "@/components/TokenSearchAutocomplete";
 import { t5 } from "@/lib/i18n";
+import { formatCompactUsd } from "@/lib/radar/format";
 import type { ApiEnvelope, TokenAnalysisResult } from "@/lib/radar/types";
 
 interface CompareEntry {
@@ -152,15 +154,25 @@ export default function ComparePageClient() {
             ))}
           </div>
 
-          <div className="flex gap-2" dir="ltr">
-            <input
-              type="text"
-              value={newAddr}
-              onChange={(e) => setNewAddr(e.target.value)}
+          <div className="flex items-start gap-2">
+            <TokenSearchAutocomplete
+              lang={lang}
+              chain="solana"
+              initialValue={newAddr}
+              onInputChange={(val) => setNewAddr(val)}
               placeholder={l.placeholder}
-              className="font-mono-num flex-1 rounded-lg border border-slate-700 bg-[#070b16] px-3 py-2 text-xs text-slate-100 placeholder:font-sans placeholder:text-slate-400"
+              onSelect={(hit) => {
+                if (addresses.includes(hit.address)) return;
+                if (addresses.length >= 5) {
+                  setError(l.maxFive);
+                  return;
+                }
+                setAddresses([...addresses, hit.address]);
+                setNewAddr("");
+                setError(null);
+              }}
             />
-            <button type="button" onClick={addAddress} className="btn-secondary px-3 py-2 text-xs">
+            <button type="button" onClick={addAddress} className="btn-secondary mt-1 shrink-0 px-3 py-2.5 text-xs">
               <Plus className="h-3.5 w-3.5" />
               {l.add}
             </button>
@@ -192,11 +204,11 @@ export default function ComparePageClient() {
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
                   {[
-                    { label: l.price, fn: (x: CompareEntry) => fmtUsd(x.data?.market?.priceUsd) },
-                    { label: l.marketCap, fn: (x: CompareEntry) => fmtUsd(x.data?.market?.marketCap) },
-                    { label: l.fdv, fn: (x: CompareEntry) => fmtUsd(x.data?.market?.fdv) },
-                    { label: l.liquidity, fn: (x: CompareEntry) => fmtUsd(x.data?.market?.liquidityUsd) },
-                    { label: l.vol24h, fn: (x: CompareEntry) => fmtUsd(x.data?.market?.volume24hUsd) },
+                    { label: l.price, fn: (x: CompareEntry) => formatCompactUsd(x.data?.market?.priceUsd) },
+                    { label: l.marketCap, fn: (x: CompareEntry) => formatCompactUsd(x.data?.market?.marketCap) },
+                    { label: l.fdv, fn: (x: CompareEntry) => formatCompactUsd(x.data?.market?.fdv) },
+                    { label: l.liquidity, fn: (x: CompareEntry) => formatCompactUsd(x.data?.market?.liquidityUsd) },
+                    { label: l.vol24h, fn: (x: CompareEntry) => formatCompactUsd(x.data?.market?.volume24hUsd) },
                     { label: l.supply, fn: (x: CompareEntry) => x.data?.core.totalSupplyFormatted ?? "—" },
                     { label: l.mintAuth, fn: (x: CompareEntry) => authLabel(x.data?.core.mintAuthorityState) },
                     { label: l.freezeAuth, fn: (x: CompareEntry) => authLabel(x.data?.core.freezeAuthorityState) },

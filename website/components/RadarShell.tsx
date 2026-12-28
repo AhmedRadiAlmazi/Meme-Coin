@@ -2,8 +2,23 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Menu, Radar, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  Activity,
+  ArrowLeft,
+  Bell,
+  Compass,
+  Database,
+  GitCompareArrows,
+  Menu,
+  Radar,
+  ShieldCheck,
+  Star,
+  Wallet,
+  X,
+} from "lucide-react";
 import CosmicBackdrop from "@/components/CosmicBackdrop";
+import GlobalTokenSearch from "@/components/GlobalTokenSearch";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getLangDir, isValidLang, t5, type Lang } from "@/lib/i18n";
 
@@ -44,6 +59,7 @@ export default function RadarShell({
   children: ReactNode;
 }) {
   const dir = getLangDir(lang);
+  const pathname = usePathname() || "";
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const l = {
@@ -89,19 +105,27 @@ export default function RadarShell({
   };
 
   const navItems = [
-    { href: "/radar", label: l.nav.radar, icon: true },
-    { href: "/discover", label: l.nav.discover },
-    { href: "/compare", label: l.nav.compare },
-    { href: "/wallet", label: l.nav.wallets },
-    { href: "/watchlists", label: l.nav.watchlists },
-    { href: "/alerts", label: l.nav.alerts },
-    { href: "/status", label: l.nav.status },
+    { href: "/radar", label: l.nav.radar, Icon: Radar },
+    { href: "/discover", label: l.nav.discover, Icon: Compass },
+    { href: "/compare", label: l.nav.compare, Icon: GitCompareArrows },
+    { href: "/wallet", label: l.nav.wallets, Icon: Wallet },
+    { href: "/watchlists", label: l.nav.watchlists, Icon: Star },
+    { href: "/alerts", label: l.nav.alerts, Icon: Bell },
+    { href: "/status", label: l.nav.status, Icon: Activity },
   ];
+
+  const metaItems = [
+    { href: "/methodology", label: l.nav.methodology, Icon: ShieldCheck },
+    { href: "/sources", label: l.nav.sources, Icon: Database },
+  ];
+
+  const isActive = (href: string) =>
+    pathname === href || (href !== "/radar" && pathname.startsWith(`${href}/`));
 
   return (
     <div
       dir={dir}
-      className="cosmic-grid relative min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      className="cosmic-grid relative min-h-screen bg-[#080D19] text-[var(--text-primary)]"
     >
       <a href="#radar-shell-main" className="skip-link">
         {l.skip}
@@ -109,91 +133,189 @@ export default function RadarShell({
 
       <CosmicBackdrop />
 
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070b16]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link
-              href="/radar"
-              className="flex shrink-0 items-center gap-2 font-bold tracking-tight text-white"
-            >
-              <img
-                src="/branding/logo.webp"
-                alt="FALQO Radar logo"
-                width={32}
-                height={32}
-                className="h-8 w-8 rounded-full border border-[#f4c44e]/50 object-cover"
-              />
-              <span className="font-display text-sm sm:text-base">{l.brand}</span>
-            </Link>
-            {sectionTitle && (
-              <>
-                <span className="hidden text-slate-600 sm:inline" aria-hidden="true">/</span>
-                <span className="hidden truncate text-xs font-semibold text-cyan-300 sm:inline sm:text-sm">
-                  {sectionTitle}
-                </span>
-              </>
-            )}
-          </div>
-
-          <nav className="flex items-center gap-1 sm:gap-1.5" aria-label="Primary">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="hidden items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-white md:inline-flex"
-              >
-                {item.icon && <Radar className="h-3.5 w-3.5 text-cyan-400" />}
-                {item.label}
-              </Link>
-            ))}
-            <LanguageSwitcher
-              lang={lang}
-              onChange={onChangeLang}
-              ariaLabel={l.nav.selectLang}
-            />
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-expanded={mobileOpen}
-              aria-label={l.nav.toggleMenu}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#131e35] text-slate-100 transition hover:border-cyan-400/60 md:hidden"
-            >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </nav>
-        </div>
-
-        {mobileOpen && (
-          <nav
-            aria-label="Mobile"
-            className="border-t border-slate-800/80 bg-[#070b16]/98 px-4 py-3 md:hidden"
+      <div className="relative z-10 flex min-h-screen">
+        {/* Desktop Sidebar */}
+        <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-e border-slate-800/80 bg-[#070b16]/95 px-3 py-4 lg:flex">
+          <Link
+            href="/radar"
+            className="mb-5 flex items-center gap-2.5 px-2 font-bold tracking-tight text-white"
           >
-            <div className="grid grid-cols-2 gap-2">
-              {navItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0f172e] px-3 py-2 text-xs font-medium text-slate-100 hover:border-cyan-400/50 hover:text-white"
-                >
-                  {item.icon && <Radar className="h-3.5 w-3.5 text-cyan-400" />}
-                  {item.label}
-                </Link>
-              ))}
+            <img
+              src="/branding/logo.webp"
+              alt="FALQO Radar logo"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-full border border-[#f4c44e]/50 object-cover"
+            />
+            <div className="min-w-0">
+              <div className="font-display truncate text-sm font-bold">{l.brand}</div>
+              <div className="truncate text-[10px] font-normal text-slate-400">
+                {t5(lang, {
+                  en: "Crypto Intelligence",
+                  ar: "تحليل العملات والبيانات",
+                  zh: "链上情报平台",
+                  es: "Inteligencia Cripto",
+                  ru: "Крипто-аналитика",
+                })}
+              </div>
             </div>
+          </Link>
+
+          <nav aria-label="Radar Sidebar" className="flex-1 space-y-1">
+            {navItems.map(({ href, label, Icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    active
+                      ? "bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-400/30"
+                      : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-cyan-300" : "text-slate-400"}`} />
+                  <span className="truncate">{label}</span>
+                </Link>
+              );
+            })}
+
+            <div className="my-3 border-t border-slate-800/80" />
+
+            {metaItems.map(({ href, label, Icon }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                    active
+                      ? "bg-slate-800 text-white"
+                      : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </Link>
+              );
+            })}
           </nav>
-        )}
-      </header>
 
-      <main
-        id="radar-shell-main"
-        className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6"
-      >
-        {children}
-      </main>
+          <Link
+            href="/"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0d1526] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-[#f4c44e]/40 hover:text-[#f4c44e]"
+          >
+            <ArrowLeft className={`h-3.5 w-3.5 shrink-0 ${dir === "rtl" ? "rotate-180" : ""}`} />
+            <span className="truncate">
+              {t5(lang, {
+                en: "FALQO Coin Site",
+                ar: "موقع مشروع FALQO",
+                zh: "FALQO 主站",
+                es: "Sitio de FALQO",
+                ru: "Сайт FALQO",
+              })}
+            </span>
+          </Link>
+        </aside>
 
-      <footer className="relative z-10 border-t border-slate-800/80 bg-[#070b16]/95 py-8 text-center text-xs text-[var(--text-muted)]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4">
+        {/* Main Column */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070b16]/92 backdrop-blur-md">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2 lg:hidden">
+                <Link
+                  href="/radar"
+                  className="flex shrink-0 items-center gap-2 font-bold text-white"
+                >
+                  <img
+                    src="/branding/logo.webp"
+                    alt="FALQO Radar logo"
+                    width={28}
+                    height={28}
+                    className="h-7 w-7 rounded-full border border-[#f4c44e]/50 object-cover"
+                  />
+                  <span className="font-display text-sm">{l.brand}</span>
+                </Link>
+              </div>
+
+              {/* Global Search Bar across ALL Radar pages */}
+              <div className="hidden min-w-0 flex-1 sm:block sm:max-w-md">
+                <GlobalTokenSearch lang={lang} />
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                {sectionTitle && (
+                  <span className="hidden truncate text-xs font-semibold text-cyan-300 xl:inline">
+                    {sectionTitle}
+                  </span>
+                )}
+                <LanguageSwitcher
+                  lang={lang}
+                  onChange={onChangeLang}
+                  ariaLabel={l.nav.selectLang}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen((v) => !v)}
+                  aria-expanded={mobileOpen}
+                  aria-label={l.nav.toggleMenu}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#131e35] text-slate-100 transition hover:border-cyan-400/60 lg:hidden"
+                >
+                  {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile search row */}
+            <div className="border-t border-slate-800/60 px-4 py-2 sm:hidden">
+              <GlobalTokenSearch lang={lang} />
+            </div>
+
+            {mobileOpen && (
+              <nav
+                aria-label="Mobile"
+                className="border-t border-slate-800/80 bg-[#070b16]/98 px-4 py-3 lg:hidden"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  {navItems.map(({ href, label, Icon }) => {
+                    const active = isActive(href);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${
+                          active
+                            ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-200"
+                            : "border-slate-800 bg-[#0f172e] text-slate-100 hover:border-cyan-400/50"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 text-cyan-400" />
+                        {label}
+                      </Link>
+                    );
+                  })}
+                  <Link
+                    href="/"
+                    onClick={() => setMobileOpen(false)}
+                    className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d1526] px-3 py-2 text-xs font-medium text-[#f4c44e]"
+                  >
+                    {l.nav.home} — FALQO Coin
+                  </Link>
+                </div>
+              </nav>
+            )}
+          </header>
+
+          <main
+            id="radar-shell-main"
+            className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-6 sm:px-6"
+          >
+            {children}
+          </main>
+
+          <footer className="border-t border-slate-800/80 bg-[#070b16]/95 py-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4">
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[var(--text-secondary)]">
             <Link href="/" className="hover:text-white">{l.nav.home}</Link>
             <Link href="/radar" className="hover:text-white">{l.nav.radar}</Link>
@@ -212,6 +334,8 @@ export default function RadarShell({
           <p className="max-w-2xl">{l.footerNote}</p>
         </div>
       </footer>
+        </div>
+      </div>
     </div>
   );
 }
