@@ -224,7 +224,7 @@ export async function GET() {
         },
         cached: false,
         lastUpdated: nowIso,
-        error: err instanceof Error ? err.message : "Unexpected API failure",
+        error: "Token stats service is temporarily unavailable",
       } satisfies TokenStatsPayload,
       { status: 503 }
     );

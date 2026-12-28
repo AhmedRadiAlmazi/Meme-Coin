@@ -5,6 +5,12 @@ export default defineConfig({
     name: "app",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-28",
+    observability: {
+      enabled: true,
+      traces: {
+        enabled: true,
+      },
+    },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
@@ -12,6 +18,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      ALCHEMY_API_KEY: bindings.secret(),
     },
   }),
 });

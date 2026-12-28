@@ -141,7 +141,7 @@ export default function CosmicBackdrop() {
     if ("requestIdleCallback" in window) {
       idleId = window.requestIdleCallback(start, { timeout: 1200 });
     } else {
-      timerId = window.setTimeout(start, 600);
+      timerId = (globalThis as Window & typeof globalThis).setTimeout(start, 600);
     }
 
     return () => {

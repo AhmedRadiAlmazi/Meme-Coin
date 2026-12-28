@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
-  Globe,
   Lock,
   Menu,
   MessageCircle,
@@ -22,10 +21,11 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { content, type Lang } from "@/lib/i18n";
+import { content, getLangLocale, isValidLang, t5, type Lang } from "@/lib/i18n";
 import { DEVNET_EVIDENCE } from "@/lib/evidence";
 import type { TokenStatsPayload } from "@/app/api/token-stats/route";
 import FalconRadar from "@/components/FalconRadar";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Reveal from "@/components/Reveal";
 import CosmicBackdrop from "@/components/CosmicBackdrop";
 
@@ -76,15 +76,71 @@ function StatusBadge({
 
 const RUNTIME_STATUS_BADGE: Record<
   string,
-  { kind: "verified" | "planned" | "pending" | "unavailable"; en: string; ar: string }
+  {
+    kind: "verified" | "planned" | "pending" | "unavailable";
+    en: string;
+    ar: string;
+    zh: string;
+    es: string;
+    ru: string;
+  }
 > = {
-  pending: { kind: "pending", en: "Pending", ar: "قيد الانتظار" },
-  revoked: { kind: "verified", en: "Revoked (Verified)", ar: "ملغاة (موثّق)" },
-  locked: { kind: "verified", en: "Locked (Verified)", ar: "مقفلة (موثّق)" },
-  active: { kind: "pending", en: "Active", ar: "نشطة" },
-  mutable: { kind: "pending", en: "Mutable", ar: "قابلة للتعديل" },
-  platform_managed: { kind: "planned", en: "Platform Managed", ar: "مُدارة بالمنصة" },
-  unknown: { kind: "unavailable", en: "Unavailable", ar: "غير متاح" },
+  pending: {
+    kind: "pending",
+    en: "Pending",
+    ar: "قيد الانتظار",
+    zh: "待定",
+    es: "Pendiente",
+    ru: "Ожидает",
+  },
+  revoked: {
+    kind: "verified",
+    en: "Revoked (Verified)",
+    ar: "ملغاة (موثّق)",
+    zh: "已撤销（已验证）",
+    es: "Revocada (Verificada)",
+    ru: "Отозвано (Проверено)",
+  },
+  locked: {
+    kind: "verified",
+    en: "Locked (Verified)",
+    ar: "مقفلة (موثّق)",
+    zh: "已锁定（已验证）",
+    es: "Bloqueada (Verificada)",
+    ru: "Заблокировано (Проверено)",
+  },
+  active: {
+    kind: "pending",
+    en: "Active",
+    ar: "نشطة",
+    zh: "活跃",
+    es: "Activa",
+    ru: "Активно",
+  },
+  mutable: {
+    kind: "pending",
+    en: "Mutable",
+    ar: "قابلة للتعديل",
+    zh: "可变",
+    es: "Mutable",
+    ru: "Изменяемые",
+  },
+  platform_managed: {
+    kind: "planned",
+    en: "Platform Managed",
+    ar: "مُدارة بالمنصة",
+    zh: "平台托管",
+    es: "Gestionado por plataforma",
+    ru: "Управляется платформой",
+  },
+  unknown: {
+    kind: "unavailable",
+    en: "Unavailable",
+    ar: "غير متاح",
+    zh: "不可用",
+    es: "No disponible",
+    ru: "Недоступно",
+  },
 };
 
 export default function FalqoSite() {
@@ -103,7 +159,7 @@ export default function FalqoSite() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("falqo-lang");
-      if (saved === "ar" || saved === "en") {
+      if (isValidLang(saved)) {
         setLang(saved);
       }
     } catch {
@@ -196,23 +252,25 @@ export default function FalqoSite() {
   }, []);
 
   // Language switch that preserves the user's current section cleanly
-  const handleToggleLang = useCallback(() => {
-    const currentId = activeSection;
-    const wasAtTop = window.scrollY < 160;
-    const next: Lang = lang === "en" ? "ar" : "en";
-    setLang(next);
+  const handleSelectLang = useCallback(
+    (next: Lang) => {
+      const currentId = activeSection;
+      const wasAtTop = window.scrollY < 160;
+      setLang(next);
 
-    if (!wasAtTop) {
-      window.requestAnimationFrame(() => {
+      if (!wasAtTop) {
         window.requestAnimationFrame(() => {
-          const target = document.getElementById(currentId);
-          if (target) {
-            target.scrollIntoView({ behavior: "auto", block: "start" });
-          }
+          window.requestAnimationFrame(() => {
+            const target = document.getElementById(currentId);
+            if (target) {
+              target.scrollIntoView({ behavior: "auto", block: "start" });
+            }
+          });
         });
-      });
-    }
-  }, [activeSection, lang]);
+      }
+    },
+    [activeSection]
+  );
 
   async function loadStats() {
     setLoading(true);
@@ -233,13 +291,16 @@ export default function FalqoSite() {
 
   const mintAddress = stats?.mintAddress ?? null;
   const isLive = stats?.status === "live" && Boolean(mintAddress);
+  const plannedWord = t5(lang, {
+    en: "(Planned)",
+    ar: "(مخطط)",
+    zh: "(计划中)",
+    es: "(Planificado)",
+    ru: "(План)",
+  });
   const supplyDisplay = stats?.totalSupply
-    ? lang === "ar"
-      ? stats.totalSupply.replace("(Planned)", "(مخطط)")
-      : stats.totalSupply
-    : lang === "ar"
-      ? "1,000,000,000 (مخطط)"
-      : "1,000,000,000 (Planned)";
+    ? stats.totalSupply.replace("(Planned)", plannedWord)
+    : `1,000,000,000 ${plannedWord}`;
 
   function handleCopy() {
     if (!mintAddress) return;
@@ -291,7 +352,13 @@ export default function FalqoSite() {
           </a>
 
           <nav
-            aria-label={lang === "ar" ? "التنقل الرئيسي" : "Primary navigation"}
+            aria-label={t5(lang, {
+              en: "Primary navigation",
+              ar: "التنقل الرئيسي",
+              zh: "主导航",
+              es: "Navegación principal",
+              ru: "Основная навигация",
+            })}
             className="hidden items-center gap-1 text-slate-200 md:flex"
           >
             {navItems.map(([id, label]) => {
@@ -310,14 +377,11 @@ export default function FalqoSite() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleLang}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600/80 bg-[#131e35] px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-cyan-400/60 hover:text-white"
-            >
-              <Globe className="h-3.5 w-3.5 text-cyan-400" />
-              {t.nav.switchLabel}
-            </button>
+            <LanguageSwitcher
+              lang={lang}
+              onChange={handleSelectLang}
+              ariaLabel={t.nav.switchLabel}
+            />
 
             <button
               type="button"
@@ -336,7 +400,13 @@ export default function FalqoSite() {
         {mobileMenuOpen && (
           <nav
             id="mobile-nav"
-            aria-label={lang === "ar" ? "قائمة الهاتف" : "Mobile navigation"}
+            aria-label={t5(lang, {
+              en: "Mobile navigation",
+              ar: "قائمة الهاتف",
+              zh: "移动端导航",
+              es: "Navegación móvil",
+              ru: "Мобильная навигация",
+            })}
             className="border-t border-slate-800 bg-[#0a1122] px-4 py-3 md:hidden"
           >
             <div className="flex flex-col gap-1">
@@ -524,7 +594,13 @@ export default function FalqoSite() {
               {/* Transparent Cutout Mascot */}
               <img
                 src="/branding/mascot-cutout.webp"
-                alt={lang === "ar" ? "شخصية صقر الفضاء FALQO" : "FALQO Space Falcon Mascot"}
+                alt={t5(lang, {
+                  en: "FALQO Space Falcon Mascot",
+                  ar: "شخصية صقر الفضاء FALQO",
+                  zh: "FALQO 太空猎鹰吉祥物",
+                  es: "Mascota halcón espacial FALQO",
+                  ru: "Маскот космического сокола FALQO",
+                })}
                 width={639}
                 height={720}
                 fetchPriority="high"
@@ -984,7 +1060,7 @@ export default function FalqoSite() {
               <p className="text-center text-xs text-[var(--text-muted)]">
                 {t.dashboard.lastUpdated}:{" "}
                 <span className="font-mono-num">
-                  {new Date(stats.lastUpdated).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
+                  {new Date(stats.lastUpdated).toLocaleString(getLangLocale(lang))}
                 </span>
               </p>
             )}
@@ -1129,12 +1205,36 @@ export default function FalqoSite() {
       <footer className="relative z-10 border-t border-slate-800/80 bg-[#070b16]/95 py-10 text-center text-xs text-[var(--text-secondary)]">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4">
           <nav
-            aria-label={lang === "ar" ? "روابط التذييل" : "Footer navigation"}
+            aria-label={t5(lang, {
+              en: "Footer navigation",
+              ar: "روابط التذييل",
+              zh: "页脚导航",
+              es: "Navegación del pie de página",
+              ru: "Навигация в подвале",
+            })}
             className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
           >
             <a href="#story" className="hover:text-white">{t.nav.story}</a>
             <Link href="/radar" className="text-cyan-300 hover:text-cyan-200">
               {t.nav.radar}
+            </Link>
+            <Link href="/discover" className="text-cyan-300 hover:text-cyan-200">
+              {t5(lang, { en: "Discover", ar: "اكتشف", zh: "发现", es: "Descubrir", ru: "Обзор" })}
+            </Link>
+            <Link href="/compare" className="text-cyan-300 hover:text-cyan-200">
+              {t5(lang, { en: "Compare", ar: "مقارنة", zh: "对比", es: "Comparar", ru: "Сравнение" })}
+            </Link>
+            <Link href="/watchlists" className="text-cyan-300 hover:text-cyan-200">
+              {t5(lang, { en: "Watchlists", ar: "المراقبة", zh: "自选", es: "Seguimiento", ru: "Избранное" })}
+            </Link>
+            <Link href="/status" className="hover:text-white">
+              {t5(lang, { en: "Status", ar: "حالة النظام", zh: "系统状态", es: "Estado", ru: "Статус" })}
+            </Link>
+            <Link href="/methodology" className="hover:text-white">
+              {t5(lang, { en: "Methodology", ar: "منهجية المخاطر", zh: "风险方法论", es: "Metodología", ru: "Методология" })}
+            </Link>
+            <Link href="/sources" className="hover:text-white">
+              {t5(lang, { en: "Sources", ar: "المصادر", zh: "数据来源", es: "Fuentes", ru: "Источники" })}
             </Link>
             <a href="#tokenomics" className="hover:text-white">{t.nav.tokenomics}</a>
             <a href="#security" className="hover:text-white">{t.nav.security}</a>

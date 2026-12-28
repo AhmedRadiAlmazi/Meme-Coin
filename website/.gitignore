@@ -1,3 +1,7 @@
 /dist/
 .vinext/
 .cloudflare/
+.env
+.env.local
+.env*.local
+.dev.vars

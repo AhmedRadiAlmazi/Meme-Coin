@@ -18,7 +18,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { content, type Lang } from "@/lib/i18n";
+import { content, getLangLocale, t5, type Lang } from "@/lib/i18n";
 import { DEVNET_EVIDENCE } from "@/lib/evidence";
 import type { InspectPayload } from "@/app/api/inspect/route";
 
@@ -112,10 +112,13 @@ export default function FalconRadar({
           ? "badge-danger"
           : "badge-unavailable";
 
-  const onChainChecks =
-    result?.checks.filter((c) => c.id === "mint_authority" || c.id === "freeze_authority") ?? [];
-  const marketChecks =
-    result?.checks.filter((c) => c.id !== "mint_authority" && c.id !== "freeze_authority") ?? [];
+  const isOnChainCheck = (id: string) =>
+    id === "mint_authority" ||
+    id === "freeze_authority" ||
+    id.startsWith("token_2022_");
+
+  const onChainChecks = result?.checks.filter((c) => isOnChainCheck(c.id)) ?? [];
+  const marketChecks = result?.checks.filter((c) => !isOnChainCheck(c.id)) ?? [];
 
   function renderCheckCard(chk: InspectPayload["checks"][number]) {
     const Icon =
@@ -204,6 +207,38 @@ export default function FalconRadar({
             </Link>
           )}
         </div>
+      </div>
+
+      {/* Quick Navigation Pills to Radar Platform Pages */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Link
+          href="/discover"
+          className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/20"
+        >
+          {t5(lang, { en: "Discover", ar: "اكتشاف العملات", zh: "发现代币", es: "Descubrir", ru: "Обзор" })}
+          <ArrowUpRight className="h-3 w-3" />
+        </Link>
+        <Link
+          href="/compare"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/70 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+        >
+          {t5(lang, { en: "Compare", ar: "مقارنة العملات", zh: "代币对比", es: "Comparar", ru: "Сравнение" })}
+          <ArrowUpRight className="h-3 w-3" />
+        </Link>
+        <Link
+          href="/watchlists"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/70 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white"
+        >
+          {t5(lang, { en: "Watchlists", ar: "قوائم المراقبة", zh: "自选列表", es: "Seguimiento", ru: "Избранное" })}
+          <ArrowUpRight className="h-3 w-3" />
+        </Link>
+        <Link
+          href="/status"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/70 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-white"
+        >
+          {t5(lang, { en: "Status", ar: "حالة النظام", zh: "系统状态", es: "Estado", ru: "Статус" })}
+          <ArrowUpRight className="h-3 w-3" />
+        </Link>
       </div>
 
       {/* Control Panel */}
@@ -446,7 +481,7 @@ export default function FalconRadar({
                 <Clock className="h-3.5 w-3.5 text-cyan-400" />
                 {t.checkedAtLabel}:{" "}
                 <span className="font-mono-num text-slate-200">
-                  {new Date(result.checkedAt).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
+                  {new Date(result.checkedAt).toLocaleString(getLangLocale(lang))}
                 </span>
               </span>
               {result.cached && (
@@ -461,7 +496,7 @@ export default function FalconRadar({
               <h4 className="font-display text-sm font-bold text-cyan-200">
                 {t.groupOnChain}
               </h4>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {onChainChecks.map(renderCheckCard)}
               </div>
             </div>
@@ -567,6 +602,13 @@ export default function FalconRadar({
                   RugCheck <ExternalLink className="h-3 w-3" />
                 </a>
               )}
+              <Link
+                href={`/token/${result.cluster === "devnet" ? "solana-devnet" : "solana"}/${encodeURIComponent(result.mint)}`}
+                className="btn-secondary border-cyan-400/40 px-3 py-1.5 text-xs text-cyan-200 hover:border-cyan-400"
+              >
+                {t5(lang, { en: "Full Analytics", ar: "التحليل التفصيلي", zh: "完整分析", es: "Análisis completo", ru: "Полная аналитика" })}{" "}
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
             </div>
             <p className="max-w-lg text-xs text-[var(--text-muted)]">{t.disclaimer}</p>
           </div>
