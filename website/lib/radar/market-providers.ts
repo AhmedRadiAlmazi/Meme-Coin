@@ -44,6 +44,7 @@ function buildMarketFromDexPair(pair: DexPair, fetchedAt: string): TokenMarketIn
   return {
     dexId: pair.dexId ?? null,
     pairAddress: pair.pairAddress ?? null,
+    baseTokenAddress: pair.baseToken?.address ?? null,
     pairUrl: sanitizeExternalUrl(pair.url),
     symbol: pair.baseToken?.symbol ? pair.baseToken.symbol.slice(0, 32) : null,
     name: pair.baseToken?.name ? pair.baseToken.name.slice(0, 64) : null,
@@ -201,6 +202,32 @@ export async function fetchTokenMarket(
         )[0];
 
         if (!best) {
+          // If the user pasted a DEX Pair Address instead of a Token Mint Address,
+          // resolve it via DexScreener's /pairs/solana/{pairAddress} endpoint!
+          try {
+            const pairRes = await fetchWithTimeout(
+              `https://api.dexscreener.com/latest/dex/pairs/solana/${encodeURIComponent(address)}`
+            );
+            if (pairRes.ok) {
+              const pairJson = (await pairRes.json()) as { pairs?: DexPair[]; pair?: DexPair | null };
+              const resolvedPair = pairJson.pairs?.[0] ?? pairJson.pair ?? null;
+              if (resolvedPair && resolvedPair.baseToken?.address) {
+                return {
+                  data: buildMarketFromDexPair(resolvedPair, fetchedAt),
+                  chain,
+                  source: "dexscreener",
+                  fetchedAt,
+                  stale: false,
+                  cached: false,
+                  coverage: 1,
+                  warnings: ["Resolved from DEX Pair Address to its base token."],
+                };
+              }
+            }
+          } catch {
+            // Fall through cleanly if pair lookup fails
+          }
+
           return {
             data: null,
             chain,

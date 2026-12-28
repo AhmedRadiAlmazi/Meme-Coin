@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, Plus, Star, Trash2 } from "lucide-react";
 import RadarShell, { useRadarLang } from "@/components/RadarShell";
+import TokenTicker from "@/components/TokenTicker";
 import { t5 } from "@/lib/i18n";
+import { formatPriceUsd } from "@/lib/radar/format";
+import type { ApiEnvelope, TokenAnalysisResult } from "@/lib/radar/types";
 import {
   loadWatchlists,
   saveWatchlists,
@@ -14,6 +17,7 @@ import {
 export default function WatchlistsPageClient() {
   const [lang, setLang] = useRadarLang();
   const [groups, setGroups] = useState<WatchlistGroup[]>([]);
+  const [prices, setPrices] = useState<Record<string, number | null>>({});
   const [newMint, setNewMint] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +59,66 @@ export default function WatchlistsPageClient() {
   };
 
   useEffect(() => {
-    setGroups(loadWatchlists());
+    const loaded = loadWatchlists();
+    setGroups(loaded);
+
+    // Auto-resolve missing token names/symbols (including Pair Addresses!) and cache locally
+    const missing = loaded.flatMap((g) => g.items).filter((i) => !i.symbol && !i.name);
+    if (missing.length === 0) return;
+
+    let active = true;
+    const uniqueMissing = Array.from(
+      new Map(missing.map((m) => [`${m.chain}:${m.address}`, m])).values()
+    ).slice(0, 10);
+
+    Promise.all(
+      uniqueMissing.map(async (entry) => {
+        try {
+          const r = await fetch(
+            `/api/v1/token/${encodeURIComponent(entry.chain)}/${encodeURIComponent(entry.address)}`
+          );
+          const env = (await r.json()) as ApiEnvelope<TokenAnalysisResult>;
+          if (!env.ok || !env.data) return null;
+          return {
+            key: `${entry.chain}:${entry.address}`,
+            address: entry.address,
+            chain: entry.chain,
+            symbol: env.data.market?.symbol ?? null,
+            name: env.data.market?.name ?? null,
+            priceUsd: env.data.market?.priceUsd ?? null,
+          };
+        } catch {
+          return null;
+        }
+      })
+    ).then((resolved) => {
+      if (!active) return;
+      const map = new Map(resolved.filter((x): x is NonNullable<typeof x> => x !== null).map((x) => [x.key, x]));
+      if (map.size === 0) return;
+
+      const nextPrices: Record<string, number | null> = {};
+      const updated = loaded.map((g) => ({
+        ...g,
+        items: g.items.map((item) => {
+          const k = `${item.chain}:${item.address}`;
+          const info = map.get(k);
+          if (!info) return item;
+          nextPrices[k] = info.priceUsd;
+          return {
+            ...item,
+            symbol: info.symbol ?? item.symbol,
+            name: info.name ?? item.name,
+          };
+        }),
+      }));
+      setPrices((prev) => ({ ...prev, ...nextPrices }));
+      setGroups(updated);
+      saveWatchlists(updated);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function update(next: WatchlistGroup[]) {
@@ -152,9 +215,17 @@ export default function WatchlistsPageClient() {
                 key={`${item.chain}:${item.address}`}
                 className="card-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4"
               >
-                <div>
-                  <div className="font-semibold text-white">
-                    {item.symbol ? `$${item.symbol}` : item.name || item.address.slice(0, 8)}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 font-semibold text-white">
+                    {item.symbol && <TokenTicker symbol={item.symbol} className="text-amber-300" />}
+                    <span>
+                      {item.name || (!item.symbol ? item.address.slice(0, 8) : "")}
+                    </span>
+                    {prices[`${item.chain}:${item.address}`] != null && (
+                      <span className="font-mono-num text-xs font-normal text-cyan-300">
+                        {formatPriceUsd(prices[`${item.chain}:${item.address}`])}
+                      </span>
+                    )}
                   </div>
                   <div className="font-mono-num text-xs text-[var(--text-muted)]">
                     {item.address}

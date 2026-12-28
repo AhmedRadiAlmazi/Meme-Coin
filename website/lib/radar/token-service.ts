@@ -168,15 +168,30 @@ export async function analyzeToken(
       });
     }
 
+    // If user pasted a DEX Pair Address instead of a Mint Address, re-fetch on-chain core info
+    // for the resolved base token mint so Security Checks & Risk Score work automatically!
+    let resolvedCore = coreRes.data;
+    if (
+      !resolvedCore.isMintAccount &&
+      marketRes.data?.baseTokenAddress &&
+      marketRes.data.baseTokenAddress !== address
+    ) {
+      const baseCoreRes = await fetchSolanaTokenCore(chain, marketRes.data.baseTokenAddress);
+      if (baseCoreRes.data?.isMintAccount) {
+        resolvedCore = baseCoreRes.data;
+        warnings.push(...baseCoreRes.warnings);
+      }
+    }
+
     const { checks, risk } = evaluateTokenRisk({
-      core: coreRes.data,
+      core: resolvedCore,
       market: marketRes.data,
       rpcSource: coreRes.source,
       stale: false,
     });
 
     const result: TokenAnalysisResult = {
-      core: coreRes.data,
+      core: resolvedCore,
       market: marketRes.data,
       checks,
       risk,

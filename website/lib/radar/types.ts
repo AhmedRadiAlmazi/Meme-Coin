@@ -86,6 +86,7 @@ export interface TokenCoreInfo {
 export interface TokenMarketInfo {
   dexId: string | null;
   pairAddress: string | null;
+  baseTokenAddress?: string | null;
   pairUrl: string | null;
   symbol: string | null;
   name: string | null;

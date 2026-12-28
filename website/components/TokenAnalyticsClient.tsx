@@ -25,6 +25,8 @@ import RadarShell, { useRadarLang } from "@/components/RadarShell";
 import TokenChart from "@/components/TokenChart";
 import TokenHoldersPanel from "@/components/TokenHoldersPanel";
 import AuthenticityGuideCard from "@/components/AuthenticityGuideCard";
+import RadarScopeCard from "@/components/RadarScopeCard";
+import RiskGaugeCard from "@/components/RiskGaugeCard";
 import { getLangLocale, t5, type Lang } from "@/lib/i18n";
 import { detectTokenAnomalies } from "@/lib/radar/anomalies";
 import {
@@ -553,49 +555,52 @@ export default function TokenAnalyticsClient({
             </div>
           </section>
 
-          <section className="grid gap-3 sm:grid-cols-3">
-            <div className="card-surface rounded-2xl p-5">
-              <div className="text-xs text-[var(--text-muted)]">{l.riskScore}</div>
-              <div className="font-mono-num mt-1 text-3xl font-extrabold text-white">
-                {data.risk.score !== null ? (
-                  <>
-                    {data.risk.score}/100{" "}
-                    <span className="text-xs font-medium text-cyan-300">
-                      ({Math.round(data.risk.dataCoverage * 100)}%)
-                    </span>
-                  </>
-                ) : (
-                  "—"
-                )}
+          {/* Bento Dashboard Row: Radar Scope + Risk Gauge + Token Overview */}
+          <section className="grid gap-4 md:grid-cols-3">
+            <RadarScopeCard checks={data.checks} lang={lang} />
+            <RiskGaugeCard
+              score={data.risk.score}
+              riskLevel={data.risk.riskLevel}
+              coverage={data.risk.dataCoverage}
+              confidence={data.risk.dataConfidence}
+              lang={lang}
+            />
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-800/90 bg-[#0d1526] p-5">
+              <div className="mb-3 text-xs font-semibold text-slate-300">
+                {t5(lang, {
+                  en: "Token Overview",
+                  ar: "ملخص العملة",
+                  zh: "代币概览",
+                  es: "Resumen del token",
+                  ru: "Обзор токена",
+                })}
               </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {data.risk.score === null
-                  ? l.requiresCov
-                  : `${l.higherFewer} ${t5(lang, {
-                      en: `(${100 - Math.round(data.risk.dataCoverage * 100)}% not evaluated)`,
-                      ar: `(لم يتم تقييم ${100 - Math.round(data.risk.dataCoverage * 100)}% من العوامل)`,
-                      zh: `(仍有 ${100 - Math.round(data.risk.dataCoverage * 100)}% 未评估)`,
-                      es: `(${100 - Math.round(data.risk.dataCoverage * 100)}% sin evaluar)`,
-                      ru: `(${100 - Math.round(data.risk.dataCoverage * 100)}% не оценено)`,
-                    })}`}
-              </p>
-            </div>
-            <div className="card-surface rounded-2xl p-5">
-              <div className="text-xs text-[var(--text-muted)]">{l.coverage}</div>
-              <div className="font-mono-num mt-1 text-3xl font-extrabold text-cyan-300">
-                {Math.round(data.risk.dataCoverage * 100)}%
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{l.missingNotSafe}</p>
-              <p className="mt-1 text-[11px] text-slate-400">{l.coverageCapNote}</p>
-            </div>
-            <div className="card-surface rounded-2xl p-5">
-              <div className="text-xs text-[var(--text-muted)]">{l.confidence}</div>
-              <div className="font-mono-num mt-1 text-3xl font-extrabold text-amber-300">
-                {Math.round(data.risk.dataConfidence * 100)}%
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                {`${l.methodologyVer}${data.risk.methodologyVersion}`}
-              </p>
+              <dl className="flex-1 divide-y divide-slate-800/70 text-xs">
+                {[
+                  { k: l.price, v: formatCompactUsd(data.market?.priceUsd) },
+                  { k: l.marketCap, v: formatCompactUsd(data.market?.marketCap) },
+                  { k: l.fdv, v: formatCompactUsd(data.market?.fdv) },
+                  { k: l.liquidity, v: formatCompactUsd(data.market?.liquidityUsd) },
+                  { k: l.vol24h, v: formatCompactUsd(data.market?.volume24hUsd) },
+                  { k: l.supply, v: data.core.totalSupplyFormatted ?? "—" },
+                  { k: l.pairAge, v: formatPairAge(data.market?.pairAgeHours, lang), isText: true },
+                  {
+                    k: t5(lang, { en: "Standard", ar: "المعيار", zh: "标准", es: "Estándar", ru: "Стандарт" }),
+                    v: data.core.program,
+                  },
+                ].map((row) => (
+                  <div key={row.k} className="flex items-center justify-between gap-2 py-2">
+                    <dt className="text-slate-400">{row.k}</dt>
+                    <dd
+                      className={`font-semibold text-white ${
+                        "isText" in row && row.isText ? "" : "font-mono-num"
+                      }`}
+                    >
+                      {row.v}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </section>
 
@@ -638,7 +643,13 @@ export default function TokenAnalyticsClient({
               ].map((m) => (
                 <div key={m.label} className="card-surface rounded-xl p-4" title={m.exact}>
                   <div className="text-xs text-[var(--text-muted)]">{m.label}</div>
-                  <div className="font-mono-num mt-1 text-base font-bold text-white">{m.val}</div>
+                  <div
+                    className={`mt-1 text-base font-bold text-white ${
+                      m.label === l.pairAge ? "" : "font-mono-num"
+                    }`}
+                  >
+                    {m.val}
+                  </div>
                 </div>
               ))}
             </div>

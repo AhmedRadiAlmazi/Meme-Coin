@@ -245,9 +245,12 @@ export default function RadarShell({
 
               <div className="flex shrink-0 items-center gap-2">
                 {sectionTitle && (
-                  <span className="hidden truncate text-xs font-semibold text-cyan-300 xl:inline">
+                  <bdi
+                    dir={sectionTitle.startsWith("$") ? "ltr" : "auto"}
+                    className="hidden truncate text-xs font-semibold text-cyan-300 xl:inline"
+                  >
                     {sectionTitle}
-                  </span>
+                  </bdi>
                 )}
                 <LanguageSwitcher
                   lang={lang}
