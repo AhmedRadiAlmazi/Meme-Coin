@@ -1,0 +1,34 @@
+{
+  "name": "falqo-token",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeScript SPL Token tooling for FALQO ($FALQ) on Solana (Devnet-first)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
+    "generate-wallet": "tsx src/generate-wallet.ts",
+    "airdrop": "tsx src/airdrop.ts",
+    "create-token": "tsx src/create-token.ts",
+    "mint-supply": "tsx src/mint-supply.ts",
+    "create-metadata": "tsx src/create-metadata.ts",
+    "distribute": "tsx src/distribute.ts",
+    "burn-tokens": "tsx src/burn-tokens.ts",
+    "revoke-authority": "tsx src/revoke-authority.ts",
+    "verify-token": "tsx src/verify-token.ts"
+  },
+  "dependencies": {
+    "@metaplex-foundation/mpl-token-metadata": "^3.4.0",
+    "@metaplex-foundation/umi": "^1.0.0",
+    "@metaplex-foundation/umi-bundle-defaults": "^1.0.0",
+    "@solana/spl-token": "^0.4.12",
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
