@@ -12,30 +12,35 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-display-en",
   weight: ["500", "600", "700"],
+  display: "swap",
 });
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-body-en",
   weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 const alexandria = Alexandria({
   subsets: ["arabic"],
   variable: "--font-display-ar",
   weight: ["600", "700", "800"],
+  display: "swap",
 });
 
 const ibmArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic"],
   variable: "--font-body-ar",
   weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   weight: ["500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -43,14 +48,14 @@ export const metadata: Metadata = {
   description:
     "The Cosmic Falcon Experience — Official website, transparency hub, and FALQO Radar token inspector on Solana.",
   icons: {
-    icon: "/branding/logo.png",
+    icon: "/branding/logo.webp",
     apple: "/branding/logo.png",
   },
   openGraph: {
     title: "FALQO ($FALQ) — Small Falcon. Big Dreams.",
     description:
       "Transparent, community-first Solana meme coin project with a live read-only token inspector (FALQO Radar).",
-    images: [{ url: "/branding/banner.png", width: 1200, height: 675, alt: "FALQO Banner" }],
+    images: [{ url: "/branding/banner.webp", width: 1200, height: 675, alt: "FALQO Banner" }],
     type: "website",
   },
   twitter: {
@@ -58,7 +63,7 @@ export const metadata: Metadata = {
     title: "FALQO ($FALQ) — Small Falcon. Big Dreams.",
     description:
       "Transparent, community-first Solana meme coin project with a live read-only token inspector.",
-    images: ["/branding/banner.png"],
+    images: ["/branding/banner.webp"],
   },
 };
 

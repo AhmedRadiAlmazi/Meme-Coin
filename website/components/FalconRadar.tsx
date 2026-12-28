@@ -1,18 +1,25 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
+  ClipboardPaste,
+  Clock,
+  Database,
   ExternalLink,
   Info,
   Radar,
   Search,
   ShieldAlert,
   ShieldCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import { content, type Lang } from "@/lib/i18n";
+import { DEVNET_EVIDENCE } from "@/lib/evidence";
 import type { InspectPayload } from "@/app/api/inspect/route";
 
 const SAMPLE_MINTS = {
@@ -21,6 +28,7 @@ const SAMPLE_MINTS = {
     { label: "wSOL", mint: "So11111111111111111111111111111111111111112" },
   ],
   devnet: [
+    { label: "FALQ (Devnet)", mint: DEVNET_EVIDENCE.mintAddress },
     { label: "wSOL", mint: "So11111111111111111111111111111111111111112" },
   ],
 };
@@ -31,7 +39,13 @@ function fmtUsd(val: number | null) {
   return `$${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }
 
-export default function FalconRadar({ lang }: { lang: Lang }) {
+export default function FalconRadar({
+  lang,
+  mode = "compact",
+}: {
+  lang: Lang;
+  mode?: "compact" | "full";
+}) {
   const t = content[lang].radar;
   const [mint, setMint] = useState("");
   const [cluster, setCluster] = useState<"mainnet-beta" | "devnet">("mainnet-beta");
@@ -41,7 +55,7 @@ export default function FalconRadar({ lang }: { lang: Lang }) {
 
   async function runInspect(targetMint: string, targetCluster: "mainnet-beta" | "devnet") {
     const cleaned = targetMint.trim();
-    if (!cleaned) {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(cleaned)) {
       setError(t.invalidMint);
       return;
     }
@@ -71,245 +85,449 @@ export default function FalconRadar({ lang }: { lang: Lang }) {
     runInspect(mint, cluster);
   }
 
+  async function handlePaste() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        setMint(text.trim());
+        setError(null);
+      }
+    } catch {
+      setError(t.pasteDenied);
+    }
+  }
+
+  function handleClear() {
+    setMint("");
+    setError(null);
+    setResult(null);
+  }
+
   const riskBadgeClass =
     result?.riskLevel === "low"
-      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+      ? "badge-verified"
       : result?.riskLevel === "moderate"
-        ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+        ? "badge-pending"
         : result?.riskLevel === "high"
-          ? "border-red-400/40 bg-red-500/15 text-red-300"
-          : "border-slate-600 bg-slate-700/60 text-slate-300";
+          ? "badge-danger"
+          : "badge-unavailable";
 
-  const riskLabel = result ? t.riskLevels[result.riskLevel] : "";
+  const onChainChecks =
+    result?.checks.filter((c) => c.id === "mint_authority" || c.id === "freeze_authority") ?? [];
+  const marketChecks =
+    result?.checks.filter((c) => c.id !== "mint_authority" && c.id !== "freeze_authority") ?? [];
+
+  function renderCheckCard(chk: InspectPayload["checks"][number]) {
+    const Icon =
+      chk.status === "pass"
+        ? CheckCircle2
+        : chk.status === "fail"
+          ? XCircle
+          : chk.status === "warn"
+            ? AlertTriangle
+            : Info;
+    const tone =
+      chk.status === "pass"
+        ? "text-emerald-400"
+        : chk.status === "fail"
+          ? "text-rose-400"
+          : chk.status === "warn"
+            ? "text-amber-300"
+            : "text-slate-300";
+
+    const label = t.checks[chk.id as keyof typeof t.checks] ?? chk.id;
+    const help = t.checkHelp[chk.id as keyof typeof t.checkHelp];
+
+    return (
+      <div
+        key={chk.id}
+        className="card-surface flex h-full flex-col justify-between gap-2 rounded-xl p-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
+            <span className="text-sm font-semibold text-white">{label}</span>
+          </div>
+          <span className="font-mono-num shrink-0 rounded bg-slate-800/80 px-1.5 py-0.5 text-xs text-slate-200">
+            {chk.points}/{chk.maxPoints}
+          </span>
+        </div>
+        {help && <p className="text-xs leading-relaxed text-[var(--text-muted)]">{help}</p>}
+      </div>
+    );
+  }
 
   return (
-    <section id="radar" className="border-t border-slate-800/80 py-14">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-0.5 text-xs font-medium text-cyan-300">
+    <section
+      id="radar"
+      className={mode === "full" ? "py-8 sm:py-12" : "py-10 sm:py-12"}
+    >
+      {/* Header Row with Space-Radar Motif */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-0.5 text-xs font-semibold text-cyan-300">
             <Radar className="h-3.5 w-3.5" />
             {t.badge}
           </div>
-          <h2 className="text-2xl font-bold text-white sm:text-3xl">{t.title}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <h2
+            className={`font-display font-bold text-white ${
+              mode === "full" ? "text-3xl sm:text-4xl" : "text-2xl sm:text-3xl"
+            }`}
+          >
+            {t.title}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+            {t.subtitle}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Subtle animated cosmic radar scope */}
+          <div
+            aria-hidden="true"
+            className="relative hidden h-14 w-14 shrink-0 items-center justify-center rounded-full border border-cyan-400/30 bg-[#081224] sm:flex"
+          >
+            <span className="h-8 w-8 rounded-full border border-cyan-400/20" />
+            <span className="absolute h-1.5 w-1.5 rounded-full bg-cyan-400" />
+            <span
+              className="animate-radar-sweep absolute inset-0 rounded-full"
+              style={{
+                background:
+                  "conic-gradient(from 0deg, rgba(34,211,238,0.28), transparent 65deg)",
+              }}
+            />
+          </div>
+          {mode === "compact" && (
+            <Link href="/radar" className="btn-secondary shrink-0 text-xs">
+              {t.openFullPage}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="card-surface mt-6 rounded-2xl p-5">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 start-3.5" />
+      {/* Control Panel */}
+      <form onSubmit={handleSubmit} className="card-surface mt-6 rounded-2xl p-4 sm:p-6">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          {/* Mint Input with Paste & Clear (forced LTR box so icon & buttons stay crisp in AR/EN) */}
+          <div dir="ltr" className="relative flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            />
             <input
               type="text"
               value={mint}
               onChange={(e) => setMint(e.target.value)}
               placeholder={t.placeholder}
+              aria-label={t.placeholder}
               spellCheck={false}
               autoComplete="off"
-              className="w-full rounded-xl border border-slate-700 bg-cosmic-950 py-2.5 pe-4 ps-10 font-mono text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none"
+              dir="ltr"
+              className="font-mono-num w-full rounded-xl border border-slate-600/80 bg-[#070b16] py-3 pl-10 pr-24 text-sm text-slate-100 placeholder:font-sans placeholder:text-slate-400 focus:border-cyan-400"
             />
+            <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+              {mint ? (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  aria-label={t.clearBtn}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t.clearBtn}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handlePaste}
+                  aria-label={t.pasteBtn}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-cyan-200 transition hover:border-cyan-400/60 hover:text-white"
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  <span>{t.pasteBtn}</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          <select
-            value={cluster}
-            onChange={(e) => {
-              const next = e.target.value === "devnet" ? "devnet" : "mainnet-beta";
-              setCluster(next);
-            }}
+          {/* Cluster Segmented Toggle */}
+          <div
+            role="group"
             aria-label={t.clusterLabel}
-            className="rounded-xl border border-slate-700 bg-cosmic-950 px-3.5 py-2.5 text-sm text-slate-200 focus:border-cyan-400/60 focus:outline-none"
+            className="flex w-full shrink-0 rounded-xl border border-slate-700 bg-[#070b16] p-1 sm:inline-flex sm:w-auto"
           >
-            <option value="mainnet-beta">Mainnet</option>
-            <option value="devnet">Devnet</option>
-          </select>
+            {(["mainnet-beta", "devnet"] as const).map((c) => {
+              const active = cluster === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCluster(c)}
+                  className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:flex-none ${
+                    active
+                      ? c === "devnet"
+                        ? "bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40"
+                        : "bg-cyan-400/20 text-cyan-200 ring-1 ring-cyan-400/40"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {c === "mainnet-beta" ? t.mainnetOption : t.devnetOption}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-bold text-cosmic-950 transition hover:bg-cyan-400 disabled:opacity-50"
+            className="btn-primary btn-sheen shrink-0"
           >
             <Radar className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             {loading ? t.inspecting : t.inspectBtn}
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <span>{t.quickTry}</span>
-          {SAMPLE_MINTS[cluster].map((sample) => (
-            <button
-              key={`${cluster}-${sample.label}`}
-              type="button"
-              onClick={() => {
-                setMint(sample.mint);
-                runInspect(sample.mint, cluster);
-              }}
-              className="rounded-md border border-slate-700 bg-slate-800/70 px-2 py-0.5 font-mono text-xs text-cyan-300 transition hover:border-cyan-400/50 hover:text-white"
-            >
-              {sample.label}
-            </button>
-          ))}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-[var(--text-muted)]">
+            <span>{t.quickTry}</span>
+            {SAMPLE_MINTS[cluster].map((sample) => (
+              <button
+                key={`${cluster}-${sample.label}`}
+                type="button"
+                onClick={() => {
+                  setMint(sample.mint);
+                  runInspect(sample.mint, cluster);
+                }}
+                className="font-mono-num rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-cyan-200 transition hover:border-cyan-400/60 hover:text-white"
+              >
+                {sample.label}
+              </button>
+            ))}
+          </div>
+          {cluster === "devnet" && (
+            <span className="text-amber-300/95">{t.devnetMarketNote}</span>
+          )}
         </div>
       </form>
 
+      {/* Error State */}
       {error && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/10 p-3.5 text-sm text-red-200">
+        <div
+          role="alert"
+          className="mt-4 flex items-center gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/10 p-4 text-sm text-rose-200"
+        >
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {result && (
-        <div className="mt-6 space-y-4">
-          {!result.foundOnChain && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-200">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{t.notFound}</span>
-            </div>
-          )}
+      {/* Loading Skeleton State */}
+      {loading && (
+        <div className="mt-6 space-y-4" aria-busy="true" aria-label={t.inspecting}>
+          <div className="card-surface rounded-2xl p-5">
+            <div className="skeleton h-6 w-48" />
+            <div className="skeleton mt-3 h-4 w-full max-w-md" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((k) => (
+              <div key={k} className="card-surface rounded-xl p-4">
+                <div className="skeleton h-5 w-36" />
+                <div className="skeleton mt-2 h-3 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && !result && !error && (
+        <div className="card-surface mt-6 flex flex-col items-center justify-center rounded-2xl border-dashed border-slate-700 px-6 py-10 text-center">
+          <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-300">
+            <Radar className="h-6 w-6" />
+          </div>
+          <h3 className="font-display text-base font-bold text-white">{t.emptyTitle}</h3>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+            {t.emptyBody}
+          </p>
+        </div>
+      )}
+
+      {/* Inspection Results */}
+      {!loading && result && (
+        <div className="mt-6 space-y-5">
+          {!result.foundOnChain &&
+            !result.warnings.some((w) => w.toLowerCase().includes("rpc unavailable")) && (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 p-4 text-sm text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{t.notFound}</span>
+              </div>
+            )}
 
           {result.foundOnChain && !result.isMintAccount && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-200">
+            <div className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 p-4 text-sm text-amber-200">
               <Info className="h-4 w-4 shrink-0" />
               <span>{t.notMint}</span>
             </div>
           )}
 
           {result.warnings.length > 0 && (
-            <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 p-3 text-xs text-amber-200">
+            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
               {result.warnings.join(" ")}
             </div>
           )}
 
-          {/* Top Summary */}
-          <div className="card-surface flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-bold text-white">
-                  {result.market?.name || t.unknownToken}
-                </h3>
-                {result.market?.symbol && (
-                  <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">
-                    ${result.market.symbol}
+          {/* Summary Banner */}
+          <div className="card-surface rounded-2xl p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-xl font-bold text-white">
+                    {result.market?.name || t.unknownToken}
+                  </h3>
+                  {result.market?.symbol && (
+                    <bdi
+                      dir="ltr"
+                      className="font-mono-num rounded bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300"
+                    >
+                      ${result.market.symbol}
+                    </bdi>
+                  )}
+                  <span
+                    className={`status-badge ${
+                      result.cluster === "devnet" ? "badge-pending" : "badge-planned"
+                    }`}
+                  >
+                    {result.cluster === "devnet" ? t.devnetOption : t.mainnetOption}
                   </span>
-                )}
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                  {result.cluster}
-                </span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-cyan-300">
-                  {result.program}
-                </span>
-              </div>
-              <p className="break-all font-mono text-xs text-slate-400">{result.mint}</p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="text-end">
-                <div className="text-xs text-slate-400">{t.scoreLabel}</div>
-                <div className="text-2xl font-extrabold text-white">
-                  {result.score}
-                  <span className="text-sm font-medium text-slate-500">/100</span>
+                  <span className="font-mono-num rounded bg-slate-800 px-2 py-0.5 text-xs text-cyan-200">
+                    {result.program}
+                  </span>
                 </div>
+                <p className="font-mono-num break-all text-xs text-[var(--text-muted)]">
+                  {result.mint}
+                </p>
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${riskBadgeClass}`}
-              >
-                {result.riskLevel === "low" ? (
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                ) : (
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                )}
-                {riskLabel}
-              </span>
-            </div>
-          </div>
 
-          {/* Checks Grid */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {result.checks.map((chk) => {
-              const Icon =
-                chk.status === "pass"
-                  ? CheckCircle2
-                  : chk.status === "fail"
-                    ? XCircle
-                    : chk.status === "warn"
-                      ? AlertTriangle
-                      : Info;
-              const tone =
-                chk.status === "pass"
-                  ? "text-emerald-400"
-                  : chk.status === "fail"
-                    ? "text-red-400"
-                    : chk.status === "warn"
-                      ? "text-amber-400"
-                      : "text-slate-400";
-              return (
-                <div
-                  key={chk.id}
-                  className="card-surface flex items-center justify-between gap-3 rounded-xl p-4"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 shrink-0 ${tone}`} />
-                    <span className="text-sm text-slate-200">
-                      {t.checks[chk.id as keyof typeof t.checks] ?? chk.id}
-                    </span>
+              <div className="flex items-center gap-4">
+                <div className="text-end">
+                  <div className="text-xs text-[var(--text-muted)]">{t.scoreLabel}</div>
+                  <div className="font-mono-num text-2xl font-extrabold text-white">
+                    {result.score}
+                    <span className="text-sm font-medium text-slate-400">/100</span>
                   </div>
-                  <span className="font-mono text-xs text-slate-400">
-                    {chk.points}/{chk.maxPoints}
-                  </span>
                 </div>
-              );
-            })}
+                <span className={`status-badge ${riskBadgeClass}`}>
+                  {result.riskLevel === "low" ? (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  ) : (
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                  )}
+                  {t.riskLevels[result.riskLevel]}
+                </span>
+              </div>
+            </div>
+
+            <p className="mt-3 border-t border-slate-800/80 pt-3 text-xs text-[var(--text-secondary)]">
+              {t.riskExplainers[result.riskLevel]}
+            </p>
+
+            {/* Data Source & Timestamp */}
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Database className="h-3.5 w-3.5 text-cyan-400" />
+                {t.sourceLabel}:{" "}
+                <strong className="font-medium text-slate-200">
+                  {result.cluster === "mainnet-beta" ? t.sourceBoth : t.sourceRpcOnly}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-cyan-400" />
+                {t.checkedAtLabel}:{" "}
+                <span className="font-mono-num text-slate-200">
+                  {new Date(result.checkedAt).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
+                </span>
+              </span>
+              {result.cached && (
+                <span className="status-badge badge-unavailable">{t.cachedLabel}</span>
+              )}
+            </div>
           </div>
 
-          {/* On-chain + Market Metrics */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Grouped Check 1: On-Chain Authority */}
+          {onChainChecks.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="font-display text-sm font-bold text-cyan-200">
+                {t.groupOnChain}
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {onChainChecks.map(renderCheckCard)}
+              </div>
+            </div>
+          )}
+
+          {/* Grouped Check 2: Market Health */}
+          {marketChecks.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="font-display text-sm font-bold text-indigo-200">
+                {t.groupMarket}
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {marketChecks.map(renderCheckCard)}
+              </div>
+            </div>
+          )}
+
+          {/* Metrics Grid */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.supply}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.supply}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {result.totalSupply ?? "—"}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.decimals}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.decimals}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {result.decimals ?? "—"}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.price}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.price}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {fmtUsd(result.market?.priceUsd ?? null)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.marketCap}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.marketCap}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {fmtUsd(result.market?.marketCap ?? result.market?.fdv ?? null)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.liquidity}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.liquidity}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {fmtUsd(result.market?.liquidityUsd ?? null)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.liqRatio}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.liqRatio}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {result.market?.liquidityToMcapPct != null
                   ? `${result.market.liquidityToMcapPct}%`
                   : "—"}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.volume24h}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.volume24h}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {fmtUsd(result.market?.volume24hUsd ?? null)}
               </div>
             </div>
             <div className="card-surface rounded-xl p-4">
-              <div className="text-xs text-slate-400">{t.metrics.pairAge}</div>
-              <div className="mt-1 text-base font-bold text-white">
+              <div className="text-xs text-[var(--text-muted)]">{t.metrics.pairAge}</div>
+              <div className="font-mono-num mt-1 text-base font-bold text-white">
                 {result.market?.pairAgeHours != null
                   ? `${result.market.pairAgeHours}h`
                   : "—"}
@@ -317,23 +535,24 @@ export default function FalconRadar({ lang }: { lang: Lang }) {
             </div>
           </div>
 
-          {/* Links + Disclaimer */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* External Verification Links + Disclaimer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
             <div className="flex flex-wrap gap-2">
               <a
                 href={result.links.solscan}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-cosmic-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/50 hover:text-white"
+                className="btn-secondary px-3 py-1.5 text-xs"
               >
-                Solscan <ExternalLink className="h-3 w-3" />
+                Solscan ({result.cluster === "devnet" ? "Devnet" : "Mainnet"})
+                <ExternalLink className="h-3 w-3" />
               </a>
               {result.links.dexscreener && (
                 <a
                   href={result.links.dexscreener}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-cosmic-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/50 hover:text-white"
+                  className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   DexScreener <ExternalLink className="h-3 w-3" />
                 </a>
@@ -343,13 +562,13 @@ export default function FalconRadar({ lang }: { lang: Lang }) {
                   href={result.links.rugcheck}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-cosmic-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/50 hover:text-white"
+                  className="btn-secondary px-3 py-1.5 text-xs"
                 >
                   RugCheck <ExternalLink className="h-3 w-3" />
                 </a>
               )}
             </div>
-            <p className="text-xs text-slate-500">{t.disclaimer}</p>
+            <p className="max-w-lg text-xs text-[var(--text-muted)]">{t.disclaimer}</p>
           </div>
         </div>
       )}
